@@ -6,7 +6,7 @@ import { loadConfig, resolveProjectPath } from "./config.js";
 import {
   WORDS_PER_MINUTE_MAX, WORDS_PER_MINUTE_MIN,
   parseAndValidateScript, revisionInstructions, wordRange,
-  countWords, hasEllipsis, mentionsProduct, ngramOverlap,
+  countWords, findUnsupportedPraise, hasEllipsis, mentionsProduct, ngramOverlap,
   voiceDurationRevisionInstructions,
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
@@ -522,6 +522,11 @@ async function automaticProductMode(
 
       if (!mentionsProduct(result.script.fullNarration, options.product)) {
         console.warn("Warning: the narration never names the product (brand, product type or a two-word part of its name).");
+      }
+
+      const praise = findUnsupportedPraise(result.script.fullNarration, productClaimSources(options.features).factualDetails.join("\n"));
+      if (praise.length > 0) {
+        console.warn(`Warning: comparisons, absolutes or superlatives not supported by the product facts: ${praise.join(", ")} (warning only).`);
       }
 
       let extra: Partial<ScriptFile> = {};

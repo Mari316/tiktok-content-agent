@@ -125,7 +125,8 @@ export function baseUserPrompt(
     ...factualDetails.map(x => `- ${x}`), "",
     // Manufacturer-reported benefit claims are deliberately NOT given to the writer.
     ...taskLines,
-    "Name the product naturally once or twice (for example in the hook or the closing line), using a short, natural form of the product name above. Do not read the full title aloud.",
+    "Name the product naturally once or twice (for example in the hook or the closing line), using a short, recognizable name for it. For a long title, do not read the full title aloud.",
+    "Keep an energetic, natural TikTok Shop style, including friendly emotional language. Just avoid comparisons with other products, absolute promises, and superlatives (such as unique, best, perfect, ultimate) that the PRODUCT FACTS do not support.",
     "Never imply relief from pain, illness, symptoms, better sleep, corrected posture/alignment, pressure on nerves, circulation, or recovery, even if the manufacturer states them.",
     "Do not use medical outcomes as hooks or questions.",
     "Never convert an unverified outcome or manufacturer health claim into a promise, question, testimonial, or caption.",

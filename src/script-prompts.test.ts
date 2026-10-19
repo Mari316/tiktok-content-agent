@@ -154,7 +154,22 @@ describe("product naming instruction", () => {
     assert.ok(newAngleTaskLines([], hookStyleFor(0)).join("\n").includes("Naming the product is not a new fact"));
   });
 
-  it("does not ask to read the full title aloud", () => {
-    assert.ok(baseUserPrompt("Pillow", features, 25, range).includes("Do not read the full title aloud"));
+  it("asks for a short recognizable name, not the full title", () => {
+    const text = baseUserPrompt("Pillow", features, 25, range);
+    assert.ok(text.includes("short, recognizable name"));
+    assert.ok(text.includes("do not read the full title aloud"));
+  });
+
+  it("keeps an emotional TikTok style and only discourages unsupported claims", () => {
+    const prompts = [
+      baseUserPrompt("Pillow", features, 25, range),
+      baseUserPrompt("Pillow", features, 25, range, rewriteTaskLines({ hook: "h", body: "b", cta: "c" })),
+      baseUserPrompt("Pillow", features, 25, range, newAngleTaskLines([], hookStyleFor(0))),
+    ];
+    for (const prompt of prompts) {
+      assert.equal(prompt.split("friendly emotional language").length - 1, 1);
+      assert.ok(prompt.includes("comparisons with other products, absolute promises, and superlatives"));
+      assert.ok(!/never use (?:emotional|enthusias)/i.test(prompt));
+    }
   });
 });

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildFullNarration,
   countWords,
+  findUnsupportedPraise,
   hasEllipsis,
   mentionsProduct,
   ngramOverlap,
@@ -336,5 +337,31 @@ describe("mentionsProduct", () => {
   it("does not accept generic marketing words or an empty name", () => {
     assert.equal(mentionsProduct("A professional premium experience.", "Professional Premium Set"), false);
     assert.equal(mentionsProduct("Anything.", ""), true);
+  });
+});
+
+describe("findUnsupportedPraise", () => {
+  const facts = "Floral eau de parfum\nSoft blonde woods";
+
+  it("reports unsupported superlatives and comparisons", () => {
+    const found = findUnsupportedPraise("A UNIQUE scent, unlike typical floral perfumes. It fits perfectly.", facts);
+    assert.deepEqual(found, ["unique", "perfect", "unlike other products"]);
+  });
+
+  it("allows ordinary emotional and selling language", () => {
+    const text = "You will love this lush, warm, luxurious scent. Honestly stunning, so soft! Grab it today.";
+    assert.deepEqual(findUnsupportedPraise(text, facts), []);
+  });
+
+  it("does not report words the product facts themselves contain", () => {
+    assert.deepEqual(findUnsupportedPraise("The best size for travel.", "Best-selling travel size"), []);
+  });
+
+  it("matches whole words only", () => {
+    assert.deepEqual(findUnsupportedPraise("A uniquely soft pillow, best-in-class? no, bestow joy.", facts), ["best"]);
+  });
+
+  it("reports absolute promises", () => {
+    assert.deepEqual(findUnsupportedPraise("Guaranteed to work, 100% of the time.", facts), ["guaranteed", "100%"]);
   });
 });

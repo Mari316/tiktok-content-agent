@@ -383,3 +383,27 @@ export function mentionsProduct(narration: string, productName: string): boolean
     (word) => word.length >= DISTINCTIVE_WORD_LENGTH && !GENERIC_NAME_WORDS.has(word) && spoken.includes(word),
   );
 }
+
+// --- Unsupported comparisons, absolutes and superlatives (warning only) -----
+// Ordinary emotional or selling language is allowed; only claims that the product
+// facts cannot support are reported. The result is a log warning, never a rejection.
+const PRAISE_PATTERNS: Array<[string, RegExp]> = [
+  ["unique", /\bunique\b/],
+  ["best", /\bbest\b/],
+  ["perfect", /\bperfect(?:ly)?\b/],
+  ["ultimate", /\bultimate\b/],
+  ["flawless", /\bflawless(?:ly)?\b/],
+  ["unmatched", /\bun(?:matched|rivaled|rivalled)\b/],
+  ["guaranteed", /\bguarantee[sd]?\b/],
+  ["100%", /\b100\s?%/],
+  ["unlike other products", /\bunlike (?:typical|other|most|any|regular|ordinary)\b/],
+  ["better than", /\bbetter than\b/],
+  ["the only", /\bthe only\b/],
+  ["#1", /#1\b/],
+];
+
+export function findUnsupportedPraise(narration: string, factsText: string): string[] {
+  const spoken = narration.toLowerCase();
+  const facts = factsText.toLowerCase();
+  return PRAISE_PATTERNS.filter(([, pattern]) => pattern.test(spoken) && !pattern.test(facts)).map(([label]) => label);
+}
