@@ -4,7 +4,7 @@
   "clips": [
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
-      "sourceStartSeconds": 5.209,
+      "sourceStartSeconds": 5.878,
       "durationSeconds": 2.162,
       "outputDurationSeconds": 2.162,
       "playbackSpeed": 1,
@@ -13,7 +13,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1723.MOV",
-      "sourceStartSeconds": 11.472,
+      "sourceStartSeconds": 12.281,
       "durationSeconds": 1.881875,
       "outputDurationSeconds": 1.881875,
       "playbackSpeed": 1,
@@ -22,7 +22,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1728.MOV",
-      "sourceStartSeconds": 0,
+      "sourceStartSeconds": 0.576,
       "durationSeconds": 2.34875,
       "outputDurationSeconds": 2.34875,
       "playbackSpeed": 1,
@@ -31,7 +31,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
-      "sourceStartSeconds": 2.373,
+      "sourceStartSeconds": 3.104,
       "durationSeconds": 2.0374999999999996,
       "outputDurationSeconds": 2.0374999999999996,
       "playbackSpeed": 1,
@@ -40,7 +40,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
-      "sourceStartSeconds": 7.635,
+      "sourceStartSeconds": 8.273,
       "durationSeconds": 2.2242499999999996,
       "outputDurationSeconds": 2.2242499999999996,
       "playbackSpeed": 1,
@@ -49,7 +49,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1728.MOV",
-      "sourceStartSeconds": 7.915,
+      "sourceStartSeconds": 8.688,
       "durationSeconds": 1.9545,
       "outputDurationSeconds": 1.9545,
       "playbackSpeed": 1,
@@ -58,7 +58,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
-      "sourceStartSeconds": 0,
+      "sourceStartSeconds": 0.534,
       "durationSeconds": 2.4317499999999996,
       "outputDurationSeconds": 2.4317499999999996,
       "playbackSpeed": 1,
@@ -67,7 +67,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
-      "sourceStartSeconds": 7.871,
+      "sourceStartSeconds": 8.613,
       "durationSeconds": 2.01675,
       "outputDurationSeconds": 2.01675,
       "playbackSpeed": 1,
@@ -76,7 +76,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1723.MOV",
-      "sourceStartSeconds": 1.85,
+      "sourceStartSeconds": 2.519,
       "durationSeconds": 2.162,
       "outputDurationSeconds": 2.162,
       "playbackSpeed": 1,
@@ -85,7 +85,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
-      "sourceStartSeconds": 5.122,
+      "sourceStartSeconds": 5.931,
       "durationSeconds": 1.881875,
       "outputDurationSeconds": 1.881875,
       "playbackSpeed": 1,
@@ -94,7 +94,7 @@
     },
     {
       "sourceVideo": "products/moroccanoil/videos/IMG_1728.MOV",
-      "sourceStartSeconds": 13.068,
+      "sourceStartSeconds": 13.644,
       "durationSeconds": 2.34875,
       "outputDurationSeconds": 2.34875,
       "playbackSpeed": 1,

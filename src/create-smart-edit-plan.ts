@@ -64,6 +64,19 @@ function clipKey(clip: {
   return `${clip.sourceVideo}|${clip.startSeconds}|${clip.durationSeconds}`;
 }
 
+// Interim rule: take the shot from the centre of the analyzed candidate.
+// Uses the candidate's real duration; zero offset when the shot fills it.
+// (Later: pick the most interesting moment of the action instead.)
+function centeredStart(
+  clip: { startSeconds: number; durationSeconds: number },
+  requiredDuration: number
+): number {
+  const slack = Math.max(0, clip.durationSeconds - requiredDuration);
+  if (slack === 0) return clip.startSeconds;
+  const centered = Math.round((clip.startSeconds + slack / 2) * 1000) / 1000;
+  return Math.min(centered, clip.startSeconds + slack);
+}
+
 function run(command: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args);
@@ -369,9 +382,11 @@ function selectClip(
 
   const available = candidates.filter((clip) => {
     if (usedUids.has(clip.uid)) return false;
+    // Compare the real (centred) time intervals that would be rendered.
+    const shotStart = centeredStart(clip, requiredDuration);
     if (alreadyPlanned.some(p => p.sourceVideo === clip.sourceVideo &&
-      clip.startSeconds < p.sourceStartSeconds + p.durationSeconds - 0.05 &&
-      p.sourceStartSeconds < clip.startSeconds + requiredDuration - 0.05)) return false;
+      shotStart < p.sourceStartSeconds + p.durationSeconds - 0.05 &&
+      p.sourceStartSeconds < shotStart + requiredDuration - 0.05)) return false;
 
     return (
       clip.durationSeconds >=
@@ -658,9 +673,20 @@ async function main() {
       );
     }
 
+    const shotStart = centeredStart(chosen, outputDuration);
+    if (
+      shotStart < chosen.startSeconds - 0.0005 ||
+      shotStart + sourceDuration > chosen.startSeconds + chosen.durationSeconds + 0.0005
+    ) {
+      throw new Error(
+        `Shot ${shotStart}+${sourceDuration} leaves candidate ` +
+        `${chosen.sourceVideo} ${chosen.startSeconds}+${chosen.durationSeconds}`
+      );
+    }
+
     clips.push({
       sourceVideo: chosen.sourceVideo,
-      sourceStartSeconds: chosen.startSeconds,
+      sourceStartSeconds: shotStart,
       durationSeconds: sourceDuration,
       outputDurationSeconds: outputDuration,
       playbackSpeed,
@@ -683,6 +709,39 @@ async function main() {
     throw new Error(
       "Video duration does not match audio"
     );
+  }
+
+  // Final safety checks on the real intervals: inside the source video, no overlaps.
+  const sourceDurations = new Map<string, number>();
+  for (const clip of clips) {
+    if (!sourceDurations.has(clip.sourceVideo)) {
+      sourceDurations.set(
+        clip.sourceVideo,
+        await getAudioDuration(resolveProjectPath(clip.sourceVideo))
+      );
+    }
+    if (
+      clip.sourceStartSeconds < 0 ||
+      clip.sourceStartSeconds + clip.durationSeconds >
+        sourceDurations.get(clip.sourceVideo)! + 0.05
+    ) {
+      throw new Error(
+        `Shot ${clip.sourceStartSeconds}+${clip.durationSeconds} is outside ${clip.sourceVideo}`
+      );
+    }
+  }
+  for (const [i, a] of clips.entries()) {
+    for (const b of clips.slice(i + 1)) {
+      if (
+        a.sourceVideo === b.sourceVideo &&
+        a.sourceStartSeconds < b.sourceStartSeconds + b.durationSeconds - 0.05 &&
+        b.sourceStartSeconds < a.sourceStartSeconds + a.durationSeconds - 0.05
+      ) {
+        throw new Error(
+          `Planned shots overlap in ${a.sourceVideo} at ${a.sourceStartSeconds} and ${b.sourceStartSeconds}`
+        );
+      }
+    }
   }
 
   await mkdir(projectDirectory, {
