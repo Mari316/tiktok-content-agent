@@ -24,6 +24,10 @@ type VisibilityResult = {
   approved: boolean;
 };
 
+// Planner-internal identity. Source `id` values in the analysis files can be
+// stale or duplicated, so ranking and selection use this unique `uid` instead.
+type Candidate = AnalyzedClip & { uid: number };
+
 type PlannedClip = {
   sourceVideo: string;
   sourceStartSeconds: number;
@@ -45,6 +49,20 @@ const MIN_SPEED = config.editing.playbackSpeed.minimum;
 const NORMAL_SPEED = config.editing.playbackSpeed.normal;
 const MIN_DURATION = config.editing.clipDurationSeconds.min;
 const MAX_DURATION = config.editing.clipDurationSeconds.max;
+
+// Moderate source-variety nudges (Qwen scores are 0-10); not forced alternation.
+const NEW_SOURCE_BONUS = 0.8;
+const SOURCE_STREAK_PENALTY = 2.5;
+const SOURCE_REPEAT_PENALTY = 0.3;
+const SOURCE_REPEAT_PENALTY_MAX = 1.2;
+
+function clipKey(clip: {
+  sourceVideo: string;
+  startSeconds: number;
+  durationSeconds: number;
+}): string {
+  return `${clip.sourceVideo}|${clip.startSeconds}|${clip.durationSeconds}`;
+}
 
 function run(command: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -181,7 +199,7 @@ async function askQwen(prompt: string): Promise<unknown> {
 
 async function rankClips(
   sentences: string[],
-  candidates: AnalyzedClip[]
+  candidates: Candidate[]
 ): Promise<Map<number, Ranking[]>> {
   const prompt = JSON.stringify({
     task: "Rank video clips for every narration sentence.",
@@ -191,7 +209,7 @@ async function rankClips(
       text,
     })),
     candidates: candidates.map((clip) => ({
-      id: clip.id,
+      id: clip.uid,
       action: description(clip),
     })),
     rules: {
@@ -220,7 +238,7 @@ async function rankClips(
     }>;
   };
 
-  const validIds = new Set(candidates.map((c) => c.id));
+  const validIds = new Set(candidates.map((c) => c.uid));
   const result = new Map<number, Ranking[]>();
 
   for (let i = 0; i < sentences.length; i++) {
@@ -245,9 +263,9 @@ async function rankClips(
     result.set(
       i,
       candidates.map((clip) => ({
-        clipId: clip.id,
+        clipId: clip.uid,
         score:
-          scores.get(clip.id) ??
+          scores.get(clip.uid) ??
           similarity(sentences[i], description(clip)) * 5,
       }))
     );
@@ -335,13 +353,13 @@ function sentenceTimings(
 
 function selectClip(
   sentenceIndex: number,
-  candidates: AnalyzedClip[],
+  candidates: Candidate[],
   rankings: Map<number, Ranking[]>,
-  usedIds: Set<number>,
-  previous: AnalyzedClip | null,
+  usedUids: Set<number>,
+  previous: Candidate | null,
   requiredDuration: number,
   alreadyPlanned: PlannedClip[]
-): AnalyzedClip {
+): Candidate {
   const scores = new Map(
     (rankings.get(sentenceIndex) ?? []).map((item) => [
       item.clipId,
@@ -350,7 +368,7 @@ function selectClip(
   );
 
   const available = candidates.filter((clip) => {
-    if (usedIds.has(clip.id)) return false;
+    if (usedUids.has(clip.uid)) return false;
     if (alreadyPlanned.some(p => p.sourceVideo === clip.sourceVideo &&
       clip.startSeconds < p.sourceStartSeconds + p.durationSeconds - 0.05 &&
       p.sourceStartSeconds < clip.startSeconds + requiredDuration - 0.05)) return false;
@@ -369,8 +387,8 @@ function selectClip(
   }
 
   available.sort((a, b) => {
-    const score = (clip: AnalyzedClip): number => {
-      let value = scores.get(clip.id) ?? 0;
+    const score = (clip: Candidate): number => {
+      let value = scores.get(clip.uid) ?? 0;
 
       if (previous) {
         value -=
@@ -382,6 +400,25 @@ function selectClip(
           value -= distance < 5 ? 8 : 2;
         }
       }
+
+      // Mild variety between source videos.
+      if (previous && clip.sourceVideo !== previous.sourceVideo) {
+        value += NEW_SOURCE_BONUS;
+      }
+      const lastTwo = alreadyPlanned.slice(-2);
+      if (
+        lastTwo.length === 2 &&
+        lastTwo.every((p) => p.sourceVideo === clip.sourceVideo)
+      ) {
+        value -= SOURCE_STREAK_PENALTY;
+      }
+      const timesUsed = alreadyPlanned.filter(
+        (p) => p.sourceVideo === clip.sourceVideo
+      ).length;
+      value -= Math.min(
+        SOURCE_REPEAT_PENALTY_MAX,
+        timesUsed * SOURCE_REPEAT_PENALTY
+      );
 
       const speed = Math.min(
         NORMAL_SPEED,
@@ -458,14 +495,47 @@ async function main() {
 
   const sentences = splitNarration(narration);
 
-  const approvedKeys = visibility === null ? null : new Set(
-    visibility
-      .filter((item) => item.approved === true)
-      .map((item) => `${item.id}|${item.sourceVideo}|${item.startSeconds}`)
-  );
+  // Match visibility results to analysis by source + start + duration, never by id.
+  const visibilityByKey = new Map<string, VisibilityResult>();
+  if (visibility !== null) {
+    for (const item of visibility) {
+      const key = clipKey(item);
+      if (visibilityByKey.has(key)) {
+        throw new Error(`Duplicate visibility-validation entry for ${key}`);
+      }
+      visibilityByKey.set(key, item);
+    }
+  }
+  const analysisKeys = new Set<string>();
+  for (const clip of analysis) {
+    const key = clipKey(clip);
+    if (analysisKeys.has(key)) {
+      throw new Error(`Duplicate actions-analysis entry for ${key}`);
+    }
+    analysisKeys.add(key);
+  }
+  if (visibility !== null) {
+    const unmatched = [...visibilityByKey.keys()].filter((key) => !analysisKeys.has(key));
+    if (unmatched.length) {
+      console.warn(
+        `Warning: ${unmatched.length} visibility-validation entries match no analyzed clip (ignored):\n` +
+        unmatched.map((key) => `  - ${key}`).join("\n")
+      );
+    }
+    for (const clip of analysis) {
+      const match = visibilityByKey.get(clipKey(clip));
+      if (match && match.id !== clip.id) {
+        console.warn(
+          `Warning: ${clipKey(clip)} has id ${clip.id} in analysis but ${match.id} in visibility ` +
+          "(matched by source and time)."
+        );
+      }
+    }
+  }
+  const excludedByVisibility: string[] = [];
 
   const usable = analysis.filter((clip) => {
-    const key = `${clip.id}|${clip.sourceVideo}|${clip.startSeconds}`;
+    const key = clipKey(clip);
     const basicChecks =
       Number.isFinite(clip.id) &&
       typeof clip.sourceVideo === "string" && clip.sourceVideo.length > 0 &&
@@ -473,8 +543,26 @@ async function main() {
       Number.isFinite(clip.durationSeconds) && clip.durationSeconds > 0 &&
       typeof clip.action === "string" && clip.action.trim().length > 0 &&
       clip.editingValue?.toLowerCase() !== "low";
-    return basicChecks && (approvedKeys === null || approvedKeys.has(key));
+    if (!basicChecks) return false;
+    if (visibility === null) return true;
+    const match = visibilityByKey.get(key);
+    if (!match) {
+      excludedByVisibility.push(`${key} (no visibility-validation entry)`);
+      return false;
+    }
+    if (match.approved !== true) {
+      excludedByVisibility.push(`${key} (rejected by visibility validation)`);
+      return false;
+    }
+    return true;
   });
+
+  if (excludedByVisibility.length) {
+    console.warn(
+      `Excluded ${excludedByVisibility.length} clips by visibility validation:\n` +
+      excludedByVisibility.map((line) => `  - ${line}`).join("\n")
+    );
+  }
 
   // Prefer clips where the product is clearly visible, but keep low-visibility
   // clips when there are not enough others to cover the whole voice.
@@ -487,10 +575,11 @@ async function main() {
           Math.min(MAX_DURATION, ...visible.map((clip) => clip.durationSeconds))
       )
     : Infinity;
-  const candidates =
-    visible.length >= visibleMinimumShots ? visible : usable;
+  const candidates: Candidate[] = (
+    visible.length >= visibleMinimumShots ? visible : usable
+  ).map((clip, index) => ({ ...clip, uid: index + 1 }));
 
-  if (candidates !== visible && usable.length) {
+  if (candidates.length !== visible.length && usable.length) {
     console.warn(
       `Only ${visible.length} clips with visible product; ` +
       "keeping low-visibility clips to cover the voice."
@@ -526,11 +615,11 @@ async function main() {
     audioDuration
   );
 
-  const usedIds = new Set<number>();
+  const usedUids = new Set<number>();
   const clips: PlannedClip[] = [];
 
   let cursor = 0;
-  let previous: AnalyzedClip | null = null;
+  let previous: Candidate | null = null;
 
   for (const outputDuration of durations) {
     const midpoint = cursor + outputDuration / 2;
@@ -551,7 +640,7 @@ async function main() {
       sentenceIndex,
       candidates,
       rankings,
-      usedIds,
+      usedUids,
       previous,
       outputDuration,
       clips
@@ -579,7 +668,7 @@ async function main() {
       narration: timings[sentenceIndex].text,
     });
 
-    usedIds.add(chosen.id);
+    usedUids.add(chosen.uid);
     previous = chosen;
     cursor += outputDuration;
   }
