@@ -464,7 +464,7 @@ async function main() {
       .map((item) => `${item.id}|${item.sourceVideo}|${item.startSeconds}`)
   );
 
-  const candidates = analysis.filter((clip) => {
+  const usable = analysis.filter((clip) => {
     const key = `${clip.id}|${clip.sourceVideo}|${clip.startSeconds}`;
     const basicChecks =
       Number.isFinite(clip.id) &&
@@ -472,10 +472,30 @@ async function main() {
       Number.isFinite(clip.startSeconds) && clip.startSeconds >= 0 &&
       Number.isFinite(clip.durationSeconds) && clip.durationSeconds > 0 &&
       typeof clip.action === "string" && clip.action.trim().length > 0 &&
-      clip.editingValue?.toLowerCase() !== "low" &&
-      clip.productVisibility?.toLowerCase() !== "none";
+      clip.editingValue?.toLowerCase() !== "low";
     return basicChecks && (approvedKeys === null || approvedKeys.has(key));
   });
+
+  // Prefer clips where the product is clearly visible, but keep low-visibility
+  // clips when there are not enough others to cover the whole voice.
+  const visible = usable.filter(
+    (clip) => clip.productVisibility?.toLowerCase() !== "low"
+  );
+  const visibleMinimumShots = visible.length
+    ? Math.ceil(
+        audioDuration /
+          Math.min(MAX_DURATION, ...visible.map((clip) => clip.durationSeconds))
+      )
+    : Infinity;
+  const candidates =
+    visible.length >= visibleMinimumShots ? visible : usable;
+
+  if (candidates !== visible && usable.length) {
+    console.warn(
+      `Only ${visible.length} clips with visible product; ` +
+      "keeping low-visibility clips to cover the voice."
+    );
+  }
 
   if (!candidates.length) {
     throw new Error("No approved clips available");
