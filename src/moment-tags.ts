@@ -20,8 +20,10 @@ import type { VisualRequirement } from "./visual-requirements.js";
 
 export const MOMENT_TAGS_FORMAT = "moment-tags/1";
 export const MOMENT_LABELS_FORMAT = "moment-labels/1";
-// Two frames count as independent when they are at least this far apart (seconds).
-export const INDEPENDENT_FRAME_GAP = 0.25;
+// Two frames count as independent when they are at least this far apart (seconds). Frames closer
+// than this usually show the same moment and repeat the same mistake: in the Iced Tea Maker run
+// two "loose tea" yes answers 0.5 s apart were one stream of water poured into the machine.
+export const INDEPENDENT_FRAME_GAP = 1.0;
 
 export type Answer = boolean | null;
 export type FrameRole = "primary" | "confirmation";

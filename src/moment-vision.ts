@@ -10,7 +10,9 @@
 import { spawn } from "node:child_process";
 import { CUES, CUE_NAMES, isCueName, type CueName } from "./visual-cues.js";
 import {
+  FRAME_COVERAGE_RADIUS,
   INDEPENDENT_FRAME_GAP,
+  addedCoverage,
   makeTag,
   normalizeAnswers,
   type Answer,
@@ -62,16 +64,29 @@ export function chooseFrameSeconds(moment: Timed): number {
   return insideWindow(moment, wanted);
 }
 
-// A second frame at least INDEPENDENT_FRAME_GAP away from the first, for confirming an uncertain
-// answer. null when the window is too short to hold two independent frames.
+// The second frame goes where the first one saw least: of the possible positions (a full second
+// of video inside either end of the window, or the very edge) the one that shows the most time the
+// first frame did not, and is at least INDEPENDENT_FRAME_GAP away from it. A middle-of-the-window
+// choice missed an action that began in the last third of the window. null when the window is too
+// short to hold two independent frames.
 export function confirmationFrameSeconds(moment: Timed, primarySeconds: number): number | null {
-  const middle = moment.startSeconds + moment.durationSeconds / 2;
-  const candidates = [middle, primarySeconds + 0.5, primarySeconds - 0.5, moment.startSeconds + 0.3, moment.startSeconds + moment.durationSeconds - 0.3];
-  for (const candidate of candidates) {
-    const seconds = insideWindow(moment, candidate);
-    if (Math.abs(seconds - primarySeconds) >= INDEPENDENT_FRAME_GAP - 1e-9) return seconds;
+  const end = moment.startSeconds + moment.durationSeconds;
+  const candidates = [
+    end - FRAME_COVERAGE_RADIUS,
+    moment.startSeconds + FRAME_COVERAGE_RADIUS,
+    end - END_MARGIN,
+    moment.startSeconds + END_MARGIN,
+  ].map((seconds) => insideWindow(moment, seconds));
+  let best: { seconds: number; added: number; distance: number } | null = null;
+  for (const seconds of candidates) {
+    const distance = Math.abs(seconds - primarySeconds);
+    if (distance < INDEPENDENT_FRAME_GAP - 1e-9) continue;
+    const added = addedCoverage(moment, [primarySeconds], seconds);
+    if (!best || added > best.added + 1e-9 || (Math.abs(added - best.added) <= 1e-9 && (distance > best.distance + 1e-9 || (Math.abs(distance - best.distance) <= 1e-9 && seconds > best.seconds)))) {
+      best = { seconds, added, distance };
+    }
   }
-  return null;
+  return best ? best.seconds : null;
 }
 
 // --- Prompt and answer ------------------------------------------------------------------

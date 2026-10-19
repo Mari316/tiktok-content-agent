@@ -22,7 +22,7 @@ import {
   type VisionDeps,
   type VisionOptions,
 } from "./moment-vision.js";
-import { cueEvidence, INDEPENDENT_FRAME_GAP, type MomentRef } from "./moment-tags.js";
+import { addedCoverage, cueEvidence, INDEPENDENT_FRAME_GAP, type MomentRef } from "./moment-tags.js";
 import { CUE_NAMES, CUES } from "./visual-cues.js";
 
 const moment: MomentRef = { id: 7, sourceVideo: "videos/x.mov", startSeconds: 6, durationSeconds: 3, priority: 2, quiet: false, peakSeconds: 7.4 };
@@ -65,6 +65,59 @@ describe("which frame is analysed", () => {
     assert.ok(second !== null && Math.abs(second - 7.4) >= INDEPENDENT_FRAME_GAP - 1e-9);
     assert.ok(second! >= 6 && second! < 9);
     assert.equal(confirmationFrameSeconds({ ...moment, durationSeconds: 0.2 }, 6.1), null);
+  });
+});
+
+describe("where the second frame goes", () => {
+  const sees = (m: { startSeconds: number; durationSeconds: number }, first: number, second: number) => addedCoverage(m, [first], second);
+
+  it("goes to the unseen end of the window, a full second inside it", () => {
+    // 2.9 s window whose first frame sits near the start: the action began late in the window.
+    const m = { startSeconds: 5.723, durationSeconds: 2.862, quiet: false };
+    const second = confirmationFrameSeconds(m, 6)!;
+    assert.equal(+second.toFixed(3), 8.085);
+    assert.equal(sees(m, 6, second), 1);
+  });
+
+  it("mirrors when the first frame sits near the end", () => {
+    const m = { startSeconds: 10, durationSeconds: 3, quiet: false };
+    assert.equal(+confirmationFrameSeconds(m, 12.6)!.toFixed(3), 10.5);
+  });
+
+  it("is always independent of the first frame, and a quiet middle frame still gets a partner", () => {
+    const m = { startSeconds: 0, durationSeconds: 2.5, quiet: true };
+    const second = confirmationFrameSeconds(m, 1.25)!;
+    assert.ok(second !== null && Math.abs(second - 1.25) >= INDEPENDENT_FRAME_GAP - 1e-9);
+    assert.ok(second > 2.3, "the very edge, as the best available unseen time");
+  });
+
+  it("gives up when the window cannot hold two independent frames", () => {
+    assert.equal(confirmationFrameSeconds({ startSeconds: 0, durationSeconds: 1.5, quiet: false }, 0.75), null);
+    assert.equal(confirmationFrameSeconds({ startSeconds: 0, durationSeconds: 0.2, quiet: false }, 0.1), null);
+  });
+
+  it("for any window and first frame: inside the window, independent, and no candidate end does better", () => {
+    for (const duration of [1.2, 1.8, 2.4, 2.5, 2.9, 3, 4.2]) {
+      for (let step = 0; step <= 20; step++) {
+        const m = { startSeconds: 7, durationSeconds: duration, quiet: false };
+        const first = chooseFrameSeconds({ ...m, peakSeconds: 7 + (duration * step) / 20 });
+        const second = confirmationFrameSeconds(m, first);
+        if (second === null) continue;
+        assert.ok(second >= 7 && second < 7 + duration, `${duration}/${step}`);
+        assert.ok(Math.abs(second - first) >= INDEPENDENT_FRAME_GAP - 1e-9, `${duration}/${step}`);
+        for (const other of [7 + duration - 0.5, 7.5, 7 + duration - 0.05, 7.05]) {
+          if (other < 7 || other >= 7 + duration || Math.abs(other - first) < INDEPENDENT_FRAME_GAP - 1e-9) continue;
+          assert.ok(sees(m, first, second) + 1e-9 >= sees(m, first, other), `${duration}/${step} vs ${other}`);
+        }
+      }
+    }
+  });
+
+  it("is deterministic and does not depend on the source or the moment's id", () => {
+    const a = confirmationFrameSeconds({ startSeconds: 20.5, durationSeconds: 2.9, quiet: false }, 21.2);
+    const b = confirmationFrameSeconds({ startSeconds: 20.5, durationSeconds: 2.9, quiet: false, peakSeconds: 99 }, 21.2);
+    assert.equal(a, b);
+    assert.equal(a, confirmationFrameSeconds({ startSeconds: 20.5, durationSeconds: 2.9, quiet: false }, 21.2));
   });
 });
 

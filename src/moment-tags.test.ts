@@ -80,6 +80,16 @@ describe("confidence levels for one cue", () => {
     assert.ok(1.1 - 1 < INDEPENDENT_FRAME_GAP);
   });
 
+  it("frames closer than a second are not independent: two yes answers 0.5 s apart stay possible", () => {
+    const cue = "loose_material_or_spoon";
+    assert.equal(INDEPENDENT_FRAME_GAP, 1);
+    assert.equal(cueEvidence(cue, tagWith(cue, [6.5, true], [7, true])).level, "possible");
+    assert.equal(cueEvidence(cue, tagWith(cue, [6.5, true], [7.49, true])).level, "possible");
+    assert.equal(cueEvidence(cue, tagWith(cue, [6.5, true], [7.5, true])).level, "likely");
+    assert.equal(cueEvidence(cue, tagWith(cue, [6.5, true], [7, true], [7.5, true])).level, "likely");
+    assert.equal(cueEvidence(cue, tagWith(cue, [6.5, true], [6.9, true], [7.3, true])).level, "possible");
+  });
+
   it("an uncertain yes in two independent frames is likely, never confirmed", () => {
     const cue = "item_placed_in_container";
     const evidence = cueEvidence(cue, tagWith(cue, [1, true], [2, true]));
