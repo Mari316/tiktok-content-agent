@@ -14,6 +14,11 @@ type AnalyzedClip = {
   productVisibility: string;
   editingValue: string;
   suggestedNarrationKeywords?: string[];
+  // Vision fields used by music-only mode (absent in older analyses).
+  actionType?: string;
+  demonstrationImportance?: string;
+  sequenceRole?: string;
+  visualPayoff?: boolean;
 };
 
 type VisibilityResult = {
@@ -55,6 +60,48 @@ const NEW_SOURCE_BONUS = 0.8;
 const SOURCE_STREAK_PENALTY = 2.5;
 const SOURCE_REPEAT_PENALTY = 0.3;
 const SOURCE_REPEAT_PENALTY_MAX = 1.2;
+
+// music-only: no voice, no script, no Ollama. Shots are chosen from the
+// existing Vision analysis only and arranged as hook -> demonstration -> finale.
+const MUSIC_ONLY = config.run.videoMode === "music-only";
+const MUSIC_SHOT_SECONDS = 1.6;
+const OPENING_UNTIL = 0.2;
+const FINALE_FROM = 0.8;
+
+function levelPoints(value: string | undefined, high: number, medium: number): number {
+  const level = value?.toLowerCase();
+  return level === "high" ? high : level === "medium" ? medium : 0;
+}
+
+// 0-10, built only from fields the analysis actually contains.
+function musicQuality(clip: AnalyzedClip): number {
+  return (
+    levelPoints(clip.demonstrationImportance, 4, 2) +
+    levelPoints(clip.editingValue, 3, 1.5) +
+    levelPoints(clip.productVisibility, 2, 1) +
+    (clip.visualPayoff === true ? 1 : 0)
+  );
+}
+
+// position: 0..1 along the video. Rewards clips whose analysis fits the slot.
+function storyBonus(clip: AnalyzedClip, position: number): number {
+  const high = (value: string | undefined) => value?.toLowerCase() === "high";
+  const type = clip.actionType;
+  const role = clip.sequenceRole;
+  if (position < OPENING_UNTIL) {
+    const showsProduct = type === "presentation" || type === "detail_reveal";
+    return (showsProduct ? 1.5 : 0) + (high(clip.productVisibility) ? 1 : 0);
+  }
+  if (position >= FINALE_FROM) {
+    const payoff = clip.visualPayoff === true || role === "payoff" || type === "result";
+    const beautiful = high(clip.productVisibility) && high(clip.editingValue);
+    return (payoff ? 2 : 0) + (beautiful ? 1 : 0);
+  }
+  const demonstrates =
+    type === "product_usage" || type === "feature_demonstration" ||
+    type === "detail_reveal" || role === "main_action";
+  return demonstrates ? 1.5 : 0;
+}
 
 function clipKey(clip: {
   sourceVideo: string;
@@ -290,7 +337,8 @@ async function rankClips(
 function buildShotDurations(
   totalDuration: number,
   availableClips: number,
-  shortestSourceDuration: number
+  shortestSourceDuration: number,
+  preferredShotSeconds = 2.1
 ): number[] {
   // Prefer normal-speed playback; do not stretch a source clip by slowing it down.
   const lower = Math.max(MIN_DURATION, 0.9);
@@ -303,7 +351,7 @@ function buildShotDurations(
     throw new Error("Not enough unique clips for normal-speed video; select more candidates");
   }
 
-  const preferredShots = Math.round(totalDuration / 2.1);
+  const preferredShots = Math.round(totalDuration / preferredShotSeconds);
   const count = Math.max(minimumShots, Math.min(preferredShots, maximumShots));
   // A deterministic, reusable rhythm: longer demonstrations mixed with short details.
   const rhythm = [1.12, 0.85, 1.30, 1.00, 1.18, 0.92, 1.38, 0.98];
@@ -371,7 +419,8 @@ function selectClip(
   usedUids: Set<number>,
   previous: Candidate | null,
   requiredDuration: number,
-  alreadyPlanned: PlannedClip[]
+  alreadyPlanned: PlannedClip[],
+  extraScore?: (clip: Candidate) => number
 ): Candidate {
   const scores = new Map(
     (rankings.get(sentenceIndex) ?? []).map((item) => [
@@ -404,6 +453,7 @@ function selectClip(
   available.sort((a, b) => {
     const score = (clip: Candidate): number => {
       let value = scores.get(clip.uid) ?? 0;
+      if (extraScore) value += extraScore(clip);
 
       if (previous) {
         value -=
@@ -477,7 +527,9 @@ async function main() {
       if (error.code === "ENOENT") return null;
       throw error;
     }),
-    readFile(resolveProjectPath(config.media.scriptFile), "utf8"),
+    MUSIC_ONLY
+      ? Promise.resolve(null)
+      : readFile(resolveProjectPath(config.media.scriptFile), "utf8"),
   ]);
 
   const analysis = JSON.parse(analysisText) as AnalyzedClip[];
@@ -491,21 +543,22 @@ async function main() {
     console.log("Visibility validation file missing; applying conservative analysis checks instead.");
   }
 
-  const scriptData = JSON.parse(scriptText);
-  const narration = scriptData.script?.fullNarration;
+  const scriptData = scriptText === null ? null : JSON.parse(scriptText);
+  const narration = scriptData?.script?.fullNarration;
 
   if (
-    typeof narration !== "string" ||
-    !narration.trim()
+    !MUSIC_ONLY &&
+    (typeof narration !== "string" || !narration.trim())
   ) {
     throw new Error("Missing script.fullNarration");
   }
 
-  const audioDuration = await getAudioDuration(
-    resolveProjectPath(config.media.voiceFile)
-  );
+  // music-only has no voice: the video length comes from the project settings.
+  const audioDuration = MUSIC_ONLY
+    ? config.editing.targetDurationSeconds
+    : await getAudioDuration(resolveProjectPath(config.media.voiceFile));
 
-  const sentences = splitNarration(narration);
+  const sentences = MUSIC_ONLY ? [""] : splitNarration(narration);
 
   // Match visibility results to analysis by source + start + duration, never by id.
   const visibilityByKey = new Map<string, VisibilityResult>();
@@ -609,23 +662,25 @@ async function main() {
   const durations = buildShotDurations(
     audioDuration,
     candidates.length,
-    maxSourceDuration
+    maxSourceDuration,
+    MUSIC_ONLY ? MUSIC_SHOT_SECONDS : undefined
   );
 
+  if (MUSIC_ONLY) console.log("Mode: music-only (no voice, no Ollama)");
   console.log("Audio duration:", audioDuration);
   console.log("Narration sentences:", sentences.length);
   console.log("Approved candidates:", candidates.length);
   console.log("Planned shots:", durations.length);
 
-  const rankings = await rankClips(
-    sentences,
-    candidates
-  );
+  const rankings = MUSIC_ONLY
+    ? new Map<number, Ranking[]>([
+        [0, candidates.map((clip) => ({ clipId: clip.uid, score: musicQuality(clip) }))],
+      ])
+    : await rankClips(sentences, candidates);
 
-  const timings = sentenceTimings(
-    sentences,
-    audioDuration
-  );
+  const timings = MUSIC_ONLY
+    ? [{ start: 0, end: audioDuration, text: "" }]
+    : sentenceTimings(sentences, audioDuration);
 
   const usedUids = new Set<number>();
   const clips: PlannedClip[] = [];
@@ -655,7 +710,10 @@ async function main() {
       usedUids,
       previous,
       outputDuration,
-      clips
+      clips,
+      MUSIC_ONLY
+        ? (clip) => storyBonus(clip, (cursor + outputDuration / 2) / audioDuration)
+        : undefined
     );
 
     const sourceDuration = outputDuration;
@@ -749,8 +807,9 @@ async function main() {
     outputFile,
     JSON.stringify(
       {
-        audioFile: config.media.voiceFile,
+        audioFile: MUSIC_ONLY ? null : config.media.voiceFile,
         totalDurationSeconds: audioDuration,
+        ...(MUSIC_ONLY ? { mode: "music-only" } : {}),
         clips,
       },
       null,

@@ -14,7 +14,8 @@ type Clip = {
 };
 
 type EditPlan = {
-  audioFile: string;
+  // null for music-only plans: the video is rendered without an audio track.
+  audioFile: string | null;
   totalDurationSeconds: number;
   clips: Clip[];
 };
@@ -111,8 +112,10 @@ const outputFile = path.join(
     );
   }
 
-  const audioFile = resolveProjectPath(plan.audioFile);
-  args.push("-i", audioFile);
+  const hasAudio = typeof plan.audioFile === "string" && plan.audioFile.length > 0;
+  if (hasAudio) {
+    args.push("-i", resolveProjectPath(plan.audioFile as string));
+  }
 
   const filters: string[] = [];
 
@@ -146,13 +149,12 @@ const outputFile = path.join(
   args.push(
     "-filter_complex", filters.join(";"),
     "-map", "[outv]",
-    "-map", `${plan.clips.length}:a:0`,
+    ...(hasAudio ? ["-map", `${plan.clips.length}:a:0`] : []),
     "-c:v", "libx264",
     "-preset", "fast",
     "-crf", "20",
     "-pix_fmt", "yuv420p",
-    "-c:a", "aac",
-    "-b:a", "192k",
+    ...(hasAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"]),
     "-t", plan.totalDurationSeconds.toFixed(6),
     "-movflags", "+faststart",
     "-y",
