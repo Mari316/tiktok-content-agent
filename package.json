@@ -10,7 +10,7 @@
     "build": "tsc",
     "convert": "tsc && node dist/convert.js",
     "script": "tsc && node dist/generate-script.js",
-    "test": "tsc && node --test dist/script-validation.test.js"
+    "test": "tsc && node --test dist/*.test.js"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
