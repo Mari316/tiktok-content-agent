@@ -135,14 +135,30 @@ async function fileExists(filePath: string): Promise<boolean> {
 // ---------------------------------------------------------------------------
 // Ollama
 // ---------------------------------------------------------------------------
+// Priority: environment variable > project.config.json (models.*) > built-in default.
+let configuredOllama: { model?: string; origin?: string } | undefined;
+
+function configOllama(): { model?: string; origin?: string } {
+  if (!configuredOllama) {
+    try {
+      const { models } = loadConfig();
+      configuredOllama = { model: models?.text?.trim(), origin: models?.ollamaUrl?.trim() };
+    } catch {
+      // Manual mode must keep working without a readable config.
+      configuredOllama = {};
+    }
+  }
+  return configuredOllama;
+}
+
 function ollamaOrigin(): string {
-  const raw = process.env.OLLAMA_HOST?.trim();
+  const raw = process.env.OLLAMA_HOST?.trim() || configOllama().origin;
   if (!raw) return DEFAULT_OLLAMA_ORIGIN;
-  return (raw.startsWith("http://") || raw.startsWith("https://") ? raw : `http://${raw}`).replace(/\/$/, "");
+  return (raw.startsWith("http://") || raw.startsWith("https://") ? raw : `http://${raw}`).replace(/\/+$/, "");
 }
 
 function ollamaModel(): string {
-  return process.env.OLLAMA_MODEL?.trim() || DEFAULT_MODEL;
+  return process.env.OLLAMA_MODEL?.trim() || configOllama().model || DEFAULT_MODEL;
 }
 
 function systemPrompt(): string {
