@@ -81,6 +81,38 @@ export function rewriteTaskLines(source: { hook: string; body: string; cta: stri
   ];
 }
 
+// Mode new-angle: hook styles are assigned in rotation so each new variant opens differently.
+export const HOOK_STYLES: string[] = [
+  "a sensory or visual scene the viewer can picture, built only from the product facts",
+  "a direct statement about one specific detail of the product",
+  "a short invitation to look closely at one real detail (do not copy example wording)",
+  "a quick comparison of two real features of this same product (never other products)",
+  "a simple question that leads to one real feature (never about pain, health or medical problems)",
+];
+
+export function hookStyleFor(earlierScriptCount: number): string {
+  const n = HOOK_STYLES.length;
+  return HOOK_STYLES[((earlierScriptCount % n) + n) % n];
+}
+
+export type EarlierScript = { hook: string; cta: string };
+
+export function newAngleTaskLines(earlier: EarlierScript[], hookStyle: string): string[] {
+  return [
+    "NEW ANGLE TASK: Write a fresh TikTok Shop script for this product with a clearly DIFFERENT selling angle from the earlier scripts listed below.",
+    `Hook style for this version: ${hookStyle}.`,
+    "Use a different structure and emphasize different product features than the earlier scripts, where the product facts allow. Use only the PRODUCT FACTS above; invent nothing.",
+    "Do not reuse the earlier hooks, openings or closing lines.",
+    "Use a simple shop CTA. Do not invent personal experiences or medical problems.",
+    ...(earlier.length
+      ? [
+          "EARLIER SCRIPTS (do NOT repeat their hooks or closing lines):",
+          ...earlier.map((script) => `- Hook: ${script.hook} | CTA: ${script.cta}`),
+        ]
+      : []),
+  ];
+}
+
 export function baseUserPrompt(
   product: string, features: string[], duration: number, range: WordRange,
   taskLines: string[] = NEW_TASK_LINES

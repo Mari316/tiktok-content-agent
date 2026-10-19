@@ -4,8 +4,11 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import {
   NEW_TASK_LINES,
+  HOOK_STYLES,
   baseUserPrompt,
+  hookStyleFor,
   lengthPlan,
+  newAngleTaskLines,
   productClaimSources,
   relaxRange,
   rewriteTaskLines,
@@ -91,5 +94,43 @@ describe("rewrite prompt", () => {
     ]) {
       assert.ok(rewrite.includes(line), line);
     }
+  });
+});
+
+describe("new-angle prompt", () => {
+  const features = ["Verified product specifications:", "- Memory foam filling"];
+  const range = { min: 63, max: 65, midpoint: 64 };
+  const earlier = [
+    { hook: "Watch how this pillow fits.", cta: "Tap the cart." },
+    { hook: "Ever felt memory foam?", cta: "Grab yours below." },
+  ];
+
+  it("rotates hook styles deterministically and wraps around", () => {
+    const styles = HOOK_STYLES.map((_, i) => hookStyleFor(i));
+    assert.equal(new Set(styles).size, HOOK_STYLES.length);
+    assert.equal(hookStyleFor(0), hookStyleFor(HOOK_STYLES.length));
+    assert.equal(hookStyleFor(2), hookStyleFor(2));
+  });
+
+  it("lists earlier hooks and closings and forbids new facts", () => {
+    const text = baseUserPrompt("Pillow", features, 25, range, newAngleTaskLines(earlier, hookStyleFor(2)));
+    for (const item of earlier) {
+      assert.ok(text.includes(`Hook: ${item.hook} | CTA: ${item.cta}`));
+    }
+    assert.ok(text.includes(hookStyleFor(2)));
+    assert.ok(text.includes("invent nothing"));
+    assert.ok(text.includes("clearly DIFFERENT selling angle"));
+    assert.ok(!text.includes("Build a friendly product-demo script"));
+  });
+
+  it("keeps facts and the medical-claims safety lines", () => {
+    const text = baseUserPrompt("Pillow", features, 25, range, newAngleTaskLines(earlier, hookStyleFor(0)));
+    for (const line of ["- Memory foam filling", "Never imply relief from pain", "LENGTH PLAN", "JSON schema:"]) {
+      assert.ok(text.includes(line), line);
+    }
+  });
+
+  it("omits the earlier-scripts block when there are none", () => {
+    assert.ok(!newAngleTaskLines([], hookStyleFor(0)).join("\n").includes("EARLIER SCRIPTS"));
   });
 });

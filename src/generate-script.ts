@@ -1,4 +1,4 @@
-import { access, constants, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, constants, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -11,7 +11,7 @@ import {
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
 } from "./script-validation.js";
-import { baseUserPrompt, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
+import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -37,6 +37,10 @@ const INITIAL_WORD_TARGET = 64;
 const REWRITE_TARGET_MIN = 40;
 const REWRITE_TARGET_MAX = 90;
 const REWRITE_SIMILARITY_WARNING = 0.6;
+
+// New-angle mode: a new angle should differ more from earlier scripts than a rewrite does.
+const ANGLE_SIMILARITY_WARNING = 0.4;
+const ANGLE_MAX_EARLIER = 4;
 
 const MAX_VOICE_ATTEMPTS = 5;
 const MAX_CLAIM_FAILURES = 3;
@@ -75,14 +79,18 @@ type ScriptFile = {
   mode?: string;
   sourceScript?: string;
   similarityToSource?: number;
+  hookStyle?: string;
+  earlierScripts?: string[];
 };
 
 // Extra setup for a non-default script mode (see SCRIPT_MODE).
 type ModeSetup = {
   taskLines: string[];
   initialWordTarget?: number;
-  sourceText: string;
-  meta: { mode: string; sourceScript: string };
+  // Earlier narrations to compare against; the highest overlap is reported.
+  sourceTexts: string[];
+  similarityWarning: number;
+  meta: Partial<ScriptFile> & { mode: string };
 };
 
 type GeneratedScript = { script: ModelScript; wordCount: number; attempts: number };
@@ -514,10 +522,10 @@ async function automaticProductMode(
 
       let extra: Partial<ScriptFile> = {};
       if (modeSetup) {
-        const similarity = ngramOverlap(result.script.fullNarration, modeSetup.sourceText);
+        const similarity = Math.max(0, ...modeSetup.sourceTexts.map((text) => ngramOverlap(result.script.fullNarration, text)));
         extra = { ...modeSetup.meta, similarityToSource: Number(similarity.toFixed(3)) };
-        if (similarity > REWRITE_SIMILARITY_WARNING) {
-          console.warn(`Warning: ${Math.round(similarity * 100)}% of the 3-word phrases are copied from the original script; the rewrite is very close.`);
+        if (similarity > modeSetup.similarityWarning) {
+          console.warn(`Warning: ${Math.round(similarity * 100)}% of the 3-word phrases are copied from earlier script(s); the ${modeSetup.meta.mode} output is very close.`);
         }
       }
 
@@ -591,8 +599,61 @@ async function rewriteSetup(sourcePath: string): Promise<ModeSetup> {
   return {
     taskLines: rewriteTaskLines({ hook, body, cta }),
     initialWordTarget: inRange ? sourceWords : undefined,
-    sourceText: fullNarration,
+    sourceTexts: [fullNarration],
+    similarityWarning: REWRITE_SIMILARITY_WARNING,
     meta: { mode: "rewrite", sourceScript: path.relative(process.cwd(), sourcePath) }
+  };
+}
+
+async function readScriptFile(filePath: string): Promise<ScriptFile | undefined> {
+  try {
+    const parsed = JSON.parse(await readFile(filePath, "utf8")) as ScriptFile;
+    const s = parsed.script;
+    return s?.hook && s.body && s.cta && s.fullNarration ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Collects the main script and all existing variants so the new angle avoids their hooks.
+async function angleSetup(outputDirectory: string): Promise<ModeSetup> {
+  const variantsDirectory = path.join(outputDirectory, "variants");
+  let variantNames: string[] = [];
+  try {
+    variantNames = (await readdir(variantsDirectory)).sort();
+  } catch {
+    // no variants yet
+  }
+  const files = [
+    path.join(outputDirectory, "script.json"),
+    ...variantNames.map((name) => path.join(variantsDirectory, name, "script.json"))
+  ];
+  const earlier: { file: string; data: ScriptFile }[] = [];
+  for (const file of files) {
+    const data = await readScriptFile(file);
+    if (data) earlier.push({ file, data });
+  }
+  if (earlier.length === 0)
+    console.warn("Warning: no earlier scripts found; nothing to differ from yet.");
+
+  const main = earlier.find((item) => item.file === files[0])?.data;
+  const mainWords = main && typeof main.wordCount === "number" ? main.wordCount : undefined;
+  const hookStyle = hookStyleFor(earlier.length);
+  console.log(`New angle: ${earlier.length} earlier script(s); hook style: ${hookStyle}`);
+  return {
+    taskLines: newAngleTaskLines(
+      earlier.slice(-ANGLE_MAX_EARLIER).map(({ data }) => ({ hook: data.script.hook, cta: data.script.cta })),
+      hookStyle
+    ),
+    initialWordTarget:
+      mainWords !== undefined && mainWords >= REWRITE_TARGET_MIN && mainWords <= REWRITE_TARGET_MAX ? mainWords : undefined,
+    sourceTexts: earlier.map(({ data }) => data.script.fullNarration),
+    similarityWarning: ANGLE_SIMILARITY_WARNING,
+    meta: {
+      mode: "new-angle",
+      hookStyle,
+      earlierScripts: earlier.map(({ file }) => path.relative(process.cwd(), file))
+    }
   };
 }
 
@@ -614,7 +675,7 @@ async function main(): Promise<void> {
 
     let modeSetup: ModeSetup | undefined;
     if (config.run.scriptMode === "new-angle")
-      throw new Error("SCRIPT_MODE=new-angle is not implemented yet.");
+      modeSetup = await angleSetup(resolveProjectPath(config.paths.outputDirectory));
     if (config.run.scriptMode === "rewrite")
       modeSetup = await rewriteSetup(resolveProjectPath(path.join(config.paths.outputDirectory, "script.json")));
 
