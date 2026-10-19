@@ -40,13 +40,7 @@ function run(command: string, args: string[]): Promise<void> {
 }
 
 async function main() {
-  const planFile = resolveProjectPath(
-    path.join(
-      config.paths.analysisDirectory,
-      config.project.id,
-      "smart-edit-plan.json"
-    )
-  );
+  const planFile = resolveProjectPath(config.media.planFile);
 
   const outputDirectory = path.dirname(
   resolveProjectPath(config.media.outputVideo)

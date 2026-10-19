@@ -469,10 +469,7 @@ async function main() {
     "visibility-validation.json"
   );
 
-  const outputFile = path.join(
-    projectDirectory,
-    "smart-edit-plan.json"
-  );
+  const outputFile = resolveProjectPath(config.media.planFile);
 
   const [analysisText, visibilityText, scriptText] = await Promise.all([
     readFile(analysisFile, "utf8"),
@@ -744,7 +741,7 @@ async function main() {
     }
   }
 
-  await mkdir(projectDirectory, {
+  await mkdir(path.dirname(outputFile), {
     recursive: true,
   });
 
