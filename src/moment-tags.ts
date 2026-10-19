@@ -55,7 +55,15 @@ export type MomentTagsFile = {
   tags: Record<string, MomentTag>;
 };
 
-export type HumanLabel = { key: string; cue: CueName; present: boolean; note?: string };
+export type HumanLabel = {
+  key: string;
+  cue: CueName;
+  present: boolean;
+  note?: string;
+  // Seconds of the source video the label is about (moment-labels/2); lets a shot centre on it.
+  startSeconds?: number;
+  endSeconds?: number;
+};
 export type MomentLabelsFile = { format: typeof MOMENT_LABELS_FORMAT; labels: HumanLabel[] };
 
 // The part of a T0 moment that matters here (moments.json entries fit).
