@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { loadConfig, resolveProjectPath } from "./config";
+import { canCover, planShotDurations } from "./shot-durations";
 
 type AnalyzedClip = {
   id: number;
@@ -334,54 +335,6 @@ async function rankClips(
   return result;
 }
 
-function buildShotDurations(
-  totalDuration: number,
-  availableClips: number,
-  shortestSourceDuration: number,
-  preferredShotSeconds = 2.1
-): number[] {
-  // Prefer normal-speed playback; do not stretch a source clip by slowing it down.
-  const lower = Math.max(MIN_DURATION, 0.9);
-  const upper = Math.min(MAX_DURATION, shortestSourceDuration);
-  if (upper < lower) throw new Error("Source clips are too short for normal-speed editing");
-
-  const minimumShots = Math.ceil(totalDuration / upper);
-  const maximumShots = Math.min(availableClips, Math.floor(totalDuration / lower));
-  if (minimumShots > maximumShots) {
-    throw new Error("Not enough unique clips for normal-speed video; select more candidates");
-  }
-
-  const preferredShots = Math.round(totalDuration / preferredShotSeconds);
-  const count = Math.max(minimumShots, Math.min(preferredShots, maximumShots));
-  // A deterministic, reusable rhythm: longer demonstrations mixed with short details.
-  const rhythm = [1.12, 0.85, 1.30, 1.00, 1.18, 0.92, 1.38, 0.98];
-  const durations = Array<number>(count).fill(lower);
-  let remaining = totalDuration - lower * count;
-  const capacity = upper - lower;
-  const weights = Array.from({ length: count }, (_, i) => rhythm[i % rhythm.length]);
-
-  // Weighted water-filling, respecting the duration limits for every shot.
-  for (let pass = 0; pass < count + 2 && remaining > 0.000001; pass++) {
-    const eligible = durations.map((d, i) => ({ d, i }))
-      .filter(({ d }) => d < upper - 0.000001);
-    if (!eligible.length) break;
-    const totalWeight = eligible.reduce((sum, { i }) => sum + weights[i], 0);
-    let added = 0;
-    for (const { i } of eligible) {
-      const amount = Math.min(upper - durations[i], remaining * weights[i] / totalWeight);
-      durations[i] += amount;
-      added += amount;
-    }
-    remaining -= added;
-  }
-  if (Math.abs(remaining) > 0.001 || durations.some(d => d > upper + 0.001)) {
-    throw new Error("Cannot distribute shot durations without slowing footage");
-  }
-  // Correct floating-point rounding while preserving the exact voice duration.
-  durations[count - 1] += totalDuration - durations.reduce((sum, d) => sum + d, 0);
-  return durations;
-}
-
 function sentenceTimings(
   sentences: string[],
   audioDuration: number
@@ -420,7 +373,8 @@ function selectClip(
   previous: Candidate | null,
   requiredDuration: number,
   alreadyPlanned: PlannedClip[],
-  extraScore?: (clip: Candidate) => number
+  extraScore?: (clip: Candidate) => number,
+  remainingDurations: number[] = []
 ): Candidate {
   const scores = new Map(
     (rankings.get(sentenceIndex) ?? []).map((item) => [
@@ -429,7 +383,7 @@ function selectClip(
     ])
   );
 
-  const available = candidates.filter((clip) => {
+  let available = candidates.filter((clip) => {
     if (usedUids.has(clip.uid)) return false;
     // Compare the real (centred) time intervals that would be rendered.
     const shotStart = centeredStart(clip, requiredDuration);
@@ -448,6 +402,25 @@ function selectClip(
       `No unused approved clip can cover ` +
       `${requiredDuration.toFixed(2)} seconds`
     );
+  }
+
+  // Keep a clip long enough for every later shot: never spend a long clip where a short one
+  // would do if that leaves a later, longer shot without a clip.
+  if (remainingDurations.length > 0) {
+    const unused = candidates.filter((clip) => !usedUids.has(clip.uid));
+    const safe = available.filter((clip) =>
+      canCover(
+        remainingDurations,
+        unused.filter((other) => other.uid !== clip.uid).map((other) => Math.min(MAX_DURATION, other.durationSeconds))
+      )
+    );
+    if (!safe.length) {
+      throw new Error(
+        `No unused approved clip can cover ${requiredDuration.toFixed(2)} seconds without leaving ` +
+        `${remainingDurations.length} later shot(s) without a long enough clip; select more or longer candidates`
+      );
+    }
+    available = safe;
   }
 
   available.sort((a, b) => {
@@ -655,14 +628,11 @@ async function main() {
     throw new Error("No approved clips available");
   }
 
-  const maxSourceDuration = Math.min(
-    ...candidates.map((clip) => clip.durationSeconds)
-  );
-
-  const durations = buildShotDurations(
+  // Each shot is limited only by its own clip, so one short clip cannot shorten the whole video.
+  const durations = planShotDurations(
     audioDuration,
-    candidates.length,
-    maxSourceDuration,
+    candidates.map((clip) => clip.durationSeconds),
+    { minDuration: MIN_DURATION, maxDuration: MAX_DURATION },
     MUSIC_ONLY ? MUSIC_SHOT_SECONDS : undefined
   );
 
@@ -688,7 +658,7 @@ async function main() {
   let cursor = 0;
   let previous: Candidate | null = null;
 
-  for (const outputDuration of durations) {
+  for (const [shotIndex, outputDuration] of durations.entries()) {
     const midpoint = cursor + outputDuration / 2;
 
     const sentenceIndex = Math.min(
@@ -713,7 +683,8 @@ async function main() {
       clips,
       MUSIC_ONLY
         ? (clip) => storyBonus(clip, (cursor + outputDuration / 2) / audioDuration)
-        : undefined
+        : undefined,
+      durations.slice(shotIndex + 1)
     );
 
     const sourceDuration = outputDuration;
