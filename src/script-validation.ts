@@ -341,3 +341,45 @@ export function ngramOverlap(text: string, source: string, n = 3): number {
 export function hasEllipsis(text: string): boolean {
   return /\.{3,}|\u2026/.test(text);
 }
+
+// --- Product-name check (warning only, no model call) -----------------------
+const NAME_STOPWORDS = new Set([
+  "the", "a", "an", "of", "for", "and", "with", "by", "in", "to", "de", "du", "la", "le", "des", "el", "von",
+]);
+// Marketing words that say nothing about which product it is.
+const GENERIC_NAME_WORDS = new Set([
+  "premium", "professional", "original", "natural", "organic", "portable", "electric", "automatic",
+  "wireless", "stainless", "classic", "deluxe", "ultimate", "advanced", "essential", "signature",
+  "collection", "edition", "series", "pack", "set", "kit",
+]);
+// A single word counts as a name only if it is long enough to be a brand or a clear product type.
+const DISTINCTIVE_WORD_LENGTH = 7;
+
+function nameTokens(text: string): string[] {
+  return (
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? []
+  ).filter((word) => !NAME_STOPWORDS.has(word));
+}
+
+// Does the narration name the product (brand, product type or a two-word piece of the name)?
+// A single short word such as "iced" in "Iced Tea Maker" is not enough on its own.
+export function mentionsProduct(narration: string, productName: string): boolean {
+  const name = nameTokens(productName);
+  if (name.length === 0) return true;
+  const spoken = nameTokens(narration);
+
+  for (let i = 0; i + 1 < name.length; i++) {
+    const pair = [name[i], name[i + 1]];
+    if (pair.every((word) => GENERIC_NAME_WORDS.has(word))) continue;
+    for (let j = 0; j + 1 < spoken.length; j++) {
+      if (spoken[j] === pair[0] && spoken[j + 1] === pair[1]) return true;
+    }
+  }
+  return name.some(
+    (word) => word.length >= DISTINCTIVE_WORD_LENGTH && !GENERIC_NAME_WORDS.has(word) && spoken.includes(word),
+  );
+}

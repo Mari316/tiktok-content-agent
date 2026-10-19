@@ -73,7 +73,7 @@ export function rewriteTaskLines(source: { hook: string; body: string; cta: stri
   return [
     "REWRITE TASK: Below is an existing script for this product. Write a new version that says the same things in different words.",
     "Keep the same product facts, selling points and meaning. Use different sentence structure and wording, a different hook sentence and a different closing line.",
-    "Do not add any fact, feature, benefit, price, discount, claim or personal experience that the original script does not already contain. Keep a simple shop CTA.",
+    "Do not add any fact, feature, benefit, price, discount, claim or personal experience that the original script does not already contain. Naming the product is not a new fact. Keep a simple shop CTA.",
     "ORIGINAL SCRIPT (preserve the meaning, do NOT copy its wording):",
     `Hook: ${source.hook}`,
     `Body: ${source.body}`,
@@ -101,7 +101,7 @@ export function newAngleTaskLines(earlier: EarlierScript[], hookStyle: string): 
   return [
     "NEW ANGLE TASK: Write a fresh TikTok Shop script for this product with a clearly DIFFERENT selling angle from the earlier scripts listed below.",
     `Hook style for this version: ${hookStyle}.`,
-    "Use a different structure and emphasize different product features than the earlier scripts, where the product facts allow. Use only the PRODUCT FACTS above; invent nothing.",
+    "Use a different structure and emphasize different product features than the earlier scripts, where the product facts allow. Use only the PRODUCT FACTS above; invent nothing. Naming the product is not a new fact.",
     "Do not reuse the earlier hooks, openings or closing lines.",
     "Use a simple shop CTA. Do not invent personal experiences or medical problems.",
     ...(earlier.length
@@ -125,6 +125,7 @@ export function baseUserPrompt(
     ...factualDetails.map(x => `- ${x}`), "",
     // Manufacturer-reported benefit claims are deliberately NOT given to the writer.
     ...taskLines,
+    "Name the product naturally once or twice (for example in the hook or the closing line), using a short, natural form of the product name above. Do not read the full title aloud.",
     "Never imply relief from pain, illness, symptoms, better sleep, corrected posture/alignment, pressure on nerves, circulation, or recovery, even if the manufacturer states them.",
     "Do not use medical outcomes as hooks or questions.",
     "Never convert an unverified outcome or manufacturer health claim into a promise, question, testimonial, or caption.",

@@ -4,6 +4,7 @@ import {
   buildFullNarration,
   countWords,
   hasEllipsis,
+  mentionsProduct,
   ngramOverlap,
   parseAndValidateScript,
   revisionInstructions,
@@ -306,5 +307,34 @@ describe("hasEllipsis", () => {
     assert.equal(hasEllipsis("Watch this. It is soft, light, and warm!"), false);
     assert.equal(hasEllipsis("Two dots.. are not an ellipsis"), false);
     assert.equal(hasEllipsis(""), false);
+  });
+});
+
+describe("mentionsProduct", () => {
+  const tea = "Iced Tea Maker";
+
+  it("is not satisfied by one short word of the name", () => {
+    assert.equal(mentionsProduct("This iced drink is so refreshing.", tea), false);
+    assert.equal(mentionsProduct("Your maker of mornings.", tea), false);
+    assert.equal(mentionsProduct("Make some tea today.", tea), false);
+  });
+
+  it("accepts a two-word piece of the name, in any case", () => {
+    assert.equal(mentionsProduct("Make iced tea at home, fast.", tea), true);
+    assert.equal(mentionsProduct("This TEA MAKER is simple.", tea), true);
+  });
+
+  it("accepts a brand or distinctive product word", () => {
+    const name = "Moroccanoil Lumi\u00e8re du Jour Eau de Parfum";
+    assert.equal(mentionsProduct("Moroccanoil nailed it.", name), true);
+    assert.equal(mentionsProduct("Lumi\u00e8re du Jour is a floral eau de parfum.", name), true);
+    assert.equal(mentionsProduct("The Lumiere du Jour scent.", name), true);
+    assert.equal(mentionsProduct("Try this fragrance for a morning of luxury.", name), false);
+    assert.equal(mentionsProduct("Get your TranquilMoments Knee Pillow now!", "TranquilMoments Knee Pillow"), true);
+  });
+
+  it("does not accept generic marketing words or an empty name", () => {
+    assert.equal(mentionsProduct("A professional premium experience.", "Professional Premium Set"), false);
+    assert.equal(mentionsProduct("Anything.", ""), true);
   });
 });

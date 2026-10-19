@@ -6,7 +6,7 @@ import { loadConfig, resolveProjectPath } from "./config.js";
 import {
   WORDS_PER_MINUTE_MAX, WORDS_PER_MINUTE_MIN,
   parseAndValidateScript, revisionInstructions, wordRange,
-  countWords, hasEllipsis, ngramOverlap,
+  countWords, hasEllipsis, mentionsProduct, ngramOverlap,
   voiceDurationRevisionInstructions,
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
@@ -519,6 +519,10 @@ async function automaticProductMode(
 
       const result = await generateValidScript(options.product, options.features, options.duration, range, revision, previous, modeSetup?.taskLines);
       totalAttempts += result.attempts;
+
+      if (!mentionsProduct(result.script.fullNarration, options.product)) {
+        console.warn("Warning: the narration never names the product (brand, product type or a two-word part of its name).");
+      }
 
       let extra: Partial<ScriptFile> = {};
       if (modeSetup) {

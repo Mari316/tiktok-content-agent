@@ -134,3 +134,27 @@ describe("new-angle prompt", () => {
     assert.ok(!newAngleTaskLines([], hookStyleFor(0)).join("\n").includes("EARLIER SCRIPTS"));
   });
 });
+
+describe("product naming instruction", () => {
+  const features = ["Verified product specifications:", "- Memory foam filling"];
+  const range = { min: 63, max: 65, midpoint: 64 };
+  const line = "Name the product naturally once or twice";
+
+  it("is present in new, rewrite and new-angle prompts exactly once", () => {
+    const prompts = [
+      baseUserPrompt("Pillow", features, 25, range),
+      baseUserPrompt("Pillow", features, 25, range, rewriteTaskLines({ hook: "h", body: "b", cta: "c" })),
+      baseUserPrompt("Pillow", features, 25, range, newAngleTaskLines([], hookStyleFor(0))),
+    ];
+    for (const prompt of prompts) assert.equal(prompt.split(line).length - 1, 1);
+  });
+
+  it("tells rewrite and new-angle that naming the product is not a new fact", () => {
+    assert.ok(rewriteTaskLines({ hook: "h", body: "b", cta: "c" }).join("\n").includes("Naming the product is not a new fact"));
+    assert.ok(newAngleTaskLines([], hookStyleFor(0)).join("\n").includes("Naming the product is not a new fact"));
+  });
+
+  it("does not ask to read the full title aloud", () => {
+    assert.ok(baseUserPrompt("Pillow", features, 25, range).includes("Do not read the full title aloud"));
+  });
+});
