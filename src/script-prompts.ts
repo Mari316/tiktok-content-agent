@@ -1,0 +1,98 @@
+import type { WordRange } from "./script-validation.js";
+
+// A 7B model cannot count words precisely, so the validator window must be wide.
+// Kokoro WAV duration is the real timing authority and recalibrates every round.
+export const WORD_COUNT_TOLERANCE = 8;
+
+// ---------------------------------------------------------------------------
+// Product facts
+// ---------------------------------------------------------------------------
+// Product files can distinguish physical facts from manufacturer benefit claims.
+// The latter are context, NOT authorization to make medical advertising claims.
+export function productClaimSources(features: string[]): {
+  factualDetails: string[];
+  manufacturerBenefits: string[];
+} {
+  const factualDetails: string[] = [];
+  const manufacturerBenefits: string[] = [];
+  let section: "facts" | "benefits" = "facts";
+
+  for (const raw of features) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^manufacturer[- ]reported benefits(?: requiring careful claim review)?:?$/i.test(line)) {
+      section = "benefits";
+      continue;
+    }
+    if (/^(?:verified product specifications|product description|product features|specifications):?$/i.test(line)) {
+      section = "facts";
+      continue;
+    }
+    (section === "benefits" ? manufacturerBenefits : factualDetails).push(line);
+  }
+
+  return { factualDetails, manufacturerBenefits };
+}
+
+// ---------------------------------------------------------------------------
+// Prompts
+// ---------------------------------------------------------------------------
+export function relaxRange(range: WordRange): WordRange {
+  return {
+    min: Math.max(1, range.midpoint - WORD_COUNT_TOLERANCE),
+    max: range.midpoint + WORD_COUNT_TOLERANCE,
+    midpoint: range.midpoint
+  };
+}
+
+// LLMs are much better at following a sentence structure than at counting words.
+export function lengthPlan(midpoint: number): string[] {
+  const hookWords = Math.max(6, Math.round(midpoint * 0.17));
+  const ctaWords = Math.max(6, Math.round(midpoint * 0.15));
+  const bodyWords = Math.max(20, midpoint - hookWords - ctaWords);
+  const bodySentences = Math.max(3, Math.min(5, Math.round(bodyWords / 11)));
+  const perBodySentence = Math.round(bodyWords / bodySentences);
+  return [
+    "LENGTH PLAN (follow this structure, it controls the total length):",
+    `- hook: exactly 1 short sentence, about ${hookWords} words.`,
+    `- body: exactly ${bodySentences} sentences, about ${perBodySentence} words each (about ${bodyWords} words total).`,
+    `- cta: exactly 1 short sentence, about ${ctaWords} words.`,
+    `- The whole script must be about ${midpoint} words. Do NOT exceed ${midpoint + WORD_COUNT_TOLERANCE} words.`
+  ];
+}
+
+export function baseUserPrompt(product: string, features: string[], duration: number, range: WordRange): string {
+  const { factualDetails } = productClaimSources(features);
+  const relaxed = relaxRange(range);
+  return [
+    `Product name: ${product}`, "",
+    "PRODUCT FACTS (for non-medical product descriptions):",
+    ...factualDetails.map(x => `- ${x}`), "",
+    // Manufacturer-reported benefit claims are deliberately NOT given to the writer.
+    "Build a friendly product-demo script using 3-5 DISTINCT real features. Focus on what the viewer sees, materials, shape, setup, care and use.",
+    "Safe hook examples of STRUCTURE only: Here is one detail I like about this design; Watch how this works; Here is what makes this different. Never copy these words exactly.",
+    "Use a simple shop CTA. Do not invent personal experiences or medical problems.",
+    "Never imply relief from pain, illness, symptoms, better sleep, corrected posture/alignment, pressure on nerves, circulation, or recovery, even if the manufacturer states them.",
+    "Do not use medical outcomes as hooks or questions.",
+    "Never convert an unverified outcome or manufacturer health claim into a promise, question, testimonial, or caption.",
+    "",
+    `Target audio duration: ${duration} seconds at the configured Kokoro speaking speed.`,
+    `Hook + body + CTA combined should contain about ${range.midpoint} spoken words (acceptable: ${relaxed.min}-${relaxed.max}).`,
+    ...lengthPlan(range.midpoint),
+    "Write hook, then body, then CTA.",
+    "Do not generate fullNarration; it is assembled automatically.",
+    "Cover title: short and specific.",
+    "Description: 1-2 natural caption sentences.",
+    "Exactly 5 relevant hashtags.",
+    "Use only verified product facts.", "",
+    "JSON schema:",
+    JSON.stringify({
+      coverTitle: "string, max about 8 words",
+      description: "string, 1-2 sentences",
+      hashtags: ["#one", "#two", "#three", "#four", "#five"],
+      hook: "string",
+      body: "string",
+      cta: "string"
+    })
+  ].join("\n");
+}
