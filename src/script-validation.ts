@@ -336,3 +336,8 @@ export function ngramOverlap(text: string, source: string, n = 3): number {
   for (const gram of own) if (other.has(gram)) common++;
   return common / own.size;
 }
+
+// True when the text contains an ellipsis (three or more dots, or the single character).
+export function hasEllipsis(text: string): boolean {
+  return /\.{3,}|\u2026/.test(text);
+}

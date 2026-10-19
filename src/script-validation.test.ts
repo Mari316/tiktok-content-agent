@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildFullNarration,
   countWords,
+  hasEllipsis,
   ngramOverlap,
   parseAndValidateScript,
   revisionInstructions,
@@ -291,5 +292,19 @@ describe("ngramOverlap", () => {
 
   it("is 0 for text shorter than one n-gram", () => {
     assert.equal(ngramOverlap("two words", "two words here"), 0);
+  });
+});
+
+describe("hasEllipsis", () => {
+  it("detects three dots, longer runs and the ellipsis character", () => {
+    assert.equal(hasEllipsis("morning of luxury... in the cart"), true);
+    assert.equal(hasEllipsis("wait.... what"), true);
+    assert.equal(hasEllipsis("wait\u2026 what"), true);
+  });
+
+  it("ignores ordinary punctuation", () => {
+    assert.equal(hasEllipsis("Watch this. It is soft, light, and warm!"), false);
+    assert.equal(hasEllipsis("Two dots.. are not an ellipsis"), false);
+    assert.equal(hasEllipsis(""), false);
   });
 });

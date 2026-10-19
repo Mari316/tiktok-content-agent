@@ -6,7 +6,7 @@ import { loadConfig, resolveProjectPath } from "./config.js";
 import {
   WORDS_PER_MINUTE_MAX, WORDS_PER_MINUTE_MIN,
   parseAndValidateScript, revisionInstructions, wordRange,
-  countWords, ngramOverlap,
+  countWords, hasEllipsis, ngramOverlap,
   voiceDurationRevisionInstructions,
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
@@ -287,8 +287,8 @@ async function prepareTtsNarration(fullNarration: string): Promise<string> {
     "Keep every original word in exactly the same order.",
     "Do not add, remove, replace, or repeat any words.",
     "Only adjust punctuation and sentence breaks.",
-    "Use natural pauses, occasional ellipses, and expressive punctuation.",
-    "Do not overuse ellipses or exclamation marks.",
+    "Keep the natural sentence punctuation. Use commas and periods for pauses.",
+    "Never use ellipses (... or \u2026). Do not overuse exclamation marks.",
     "Make it sound conversational, warm, and engaging.",
     "Return JSON only: {\"ttsNarration\": \"...\"}",
     "",
@@ -305,6 +305,10 @@ async function prepareTtsNarration(fullNarration: string): Promise<string> {
     const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
     if (words(prepared) !== words(fullNarration)) {
       console.warn("Model changed narration words. Using original text.");
+      return fullNarration;
+    }
+    if (hasEllipsis(prepared) && !hasEllipsis(fullNarration)) {
+      console.warn("Model added ellipses. Using original text.");
       return fullNarration;
     }
     return prepared;
