@@ -24,12 +24,12 @@ function validParts(rangeMin: number) {
 }
 
 describe("wordRange", () => {
-  it("uses 160–175 WPM for a 20 second video", () => {
-    assert.deepEqual(wordRange(20), { min: 53, max: 58, midpoint: 56 });
+  it("uses 154–173 WPM for a 20 second video", () => {
+    assert.deepEqual(wordRange(20), { min: 51, max: 58, midpoint: 55 });
   });
 
-  it("uses a 70-word midpoint for a 25 second video", () => {
-    assert.deepEqual(wordRange(25), { min: 67, max: 73, midpoint: 70 });
+  it("uses a 68-word midpoint for a 25 second video", () => {
+    assert.deepEqual(wordRange(25), { min: 64, max: 72, midpoint: 68 });
   });
 });
 
@@ -48,27 +48,31 @@ describe("revisionInstructions", () => {
 
   it("tells the model exactly how many words to add to reach the midpoint", () => {
     const text = revisionInstructions(
-      ["Narration is too short: 44 words. Required range is 67–73 words."],
+      [`Narration is too short: 44 words. Required range is ${range.min}–${range.max} words.`],
       { hook: words(10, "hook"), body: words(24, "body"), cta: words(10, "cta") },
       range,
     );
     assert.match(
       text,
-      /Add exactly 26 words across hook, body, and cta so the assembled narration has 70 words/,
+      new RegExp(
+        `Add exactly ${range.midpoint - 44} words across hook, body, and cta so the assembled narration has ${range.midpoint} words`,
+      ),
     );
-    assert.match(text, /67–73/);
+    assert.match(text, new RegExp(`${range.min}–${range.max}`));
     assert.match(text, /Previous script:/);
   });
 
   it("tells the model exactly how many words to remove to reach the midpoint", () => {
     const text = revisionInstructions(
-      ["Narration is too long: 79 words. Required range is 67–73 words."],
+      [`Narration is too long: 79 words. Required range is ${range.min}–${range.max} words.`],
       { hook: words(20, "hook"), body: words(39, "body"), cta: words(20, "cta") },
       range,
     );
     assert.match(
       text,
-      /Remove exactly 9 words from hook, body, and cta so the assembled narration has 70 words/,
+      new RegExp(
+        `Remove exactly ${79 - range.midpoint} words from hook, body, and cta so the assembled narration has ${range.midpoint} words`,
+      ),
     );
   });
 });
@@ -139,7 +143,9 @@ describe("parseAndValidateScript", () => {
     assert.equal(result.ok, false);
     if (!result.ok) {
       assert.ok(result.issues.some((issue) => issue.includes("too short")));
-      assert.ok(result.issues.some((issue) => issue.includes("53–58")));
+      assert.ok(
+        result.issues.some((issue) => issue.includes(`${range.min}–${range.max}`)),
+      );
     }
   });
 
@@ -161,7 +167,9 @@ describe("parseAndValidateScript", () => {
     assert.equal(result.ok, false);
     if (!result.ok) {
       assert.ok(result.issues.some((issue) => issue.includes("too long")));
-      assert.ok(result.issues.some((issue) => issue.includes("53–58")));
+      assert.ok(
+        result.issues.some((issue) => issue.includes(`${range.min}–${range.max}`)),
+      );
     }
   });
 
