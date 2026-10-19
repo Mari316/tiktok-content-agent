@@ -1,0 +1,103 @@
+{
+ "productName": "TranquilMoments Knee Pillow",
+ "sentences": [
+  "Watch how this pillow fits perfectly between your thighs and calves.",
+  "The heart-shaped design is so comfortable, it molds to your body for extra support.",
+  "The memory foam retains its shape, ensuring you stay comfy all night.",
+  "The ice silk cover is smooth and breathable, keeping you cool.",
+  "Easy to wash and maintain, this pillow is perfect for side and back sleepers.",
+  "Get your TranquilMoments Knee Pillow now!"
+ ],
+ "clips": [
+  {
+   "action": "A man is lying on a bed, using a knee pillow to support his knee while sleeping.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with their knees bent and resting on a knee pillow.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with their knees bent and a knee pillow placed between them.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with a knee pillow between their knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with a knee pillow between their knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A man is lying on a bed with a blue pillow between his knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A man is lying on a bed with a knee pillow between his knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A man is lying on a bed, using a knee pillow to support his knee while sleeping.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with a knee pillow between their knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with a knee pillow between their knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with a knee pillow between their knees.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with their knees bent and feet resting on a knee pillow.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A man is lying on his side on a bed with a patterned blanket, resting his head on his arms.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with knees bent and feet resting on a knee pillow.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A person is lying on a bed with their knees bent and feet resting on a knee pillow.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  }
+ ]
+}

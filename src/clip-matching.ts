@@ -31,7 +31,7 @@ const SENTENCE_LEXICON: Record<Exclude<FocusKind, "product">, RegExp> = {
   material:
     /\b(soft|silk|silky|cotton|foam|leather|fabric|textile|texture|textured|smooth|breathable|cooling|cover|stainless|metal|glass|wood|wooden|plastic|velvet|fiber|material|materials|ingredient|ingredients|finish)\b/,
   detail:
-    /\b(zipper|zip|button|strap|lid|handle|pocket|hidden|removable|stitch|stitching|nozzle|cap|compartment|clasp|hinge|spout|valve|seam|detail|details)\b/,
+    /\b(zipper|zip|button|strap|lid|handle|pocket|hidden|removable|stitch|stitching|nozzle|cap|compartment|clasp|hinge|spout|valve|seam|detail|details|panel|knob|dial|switch|display|screen|indicator)\b/,
   packaging: /\b(box|boxed|pack|package|packaging|unbox|unboxing|carton|wrapper|gift)\b/,
   in_use:
     /\b(use|used|using|wear|wearing|worn|apply|applying|pour|pouring|spray|spraying|drink|drinking|sleep|sleeping|sleeper|sleepers|fits|between|hold|holds|holding|carry|carrying)\b/,
@@ -41,7 +41,7 @@ const SENTENCE_LEXICON: Record<Exclude<FocusKind, "product">, RegExp> = {
 const CLIP_LEXICON: Record<FocusKind, RegExp> = {
   product: /\b(showing|shows|displaying|presenting|holding|bottle|perfume|product)\b/,
   material: /\b(fabric|texture|cover|foam|silk|material|cream|liquid)\b/,
-  detail: /\b(close-?up|zipper|button|strap|lid|cap|handle|detail|details)\b/,
+  detail: /\b(close-?up|zipper|button|strap|lid|cap|handle|detail|details|panel|knob|dial|switch|display|screen|indicator)\b/,
   packaging: /\b(box|boxed|package|packaging|carton|gift|unboxing)\b/,
   in_use: /\b(lying|using|wearing|applying|pouring|spraying|resting|sleeping|placed|between)\b/,
   branding: /\b(label|logo|brand|lettering|printed|text)\b/,
@@ -90,8 +90,8 @@ export function sentenceIntent(
   for (const kind of Object.keys(SENTENCE_LEXICON) as Array<keyof typeof SENTENCE_LEXICON>) {
     if (SENTENCE_LEXICON[kind].test(text)) found.add(kind);
   }
-  const name = nameWords(productName);
-  if (name?.test(text)) found.add("branding");
+  // A spoken brand name mostly asks for the product itself; the logo is only a secondary wish.
+  const nameHit = nameWords(productName)?.test(text) ?? false;
 
   const visualHits = found.size;
   if (isFirst) found.add("product");
@@ -99,25 +99,23 @@ export function sentenceIntent(
     found.add("product");
     found.add("branding");
   }
-  if (found.size === 0) found.add("product");
 
   // The opening and the call to action ask for the product itself, which a camera can always show.
   const visualizable = isFirst || isCta || !(ABSTRACT.test(text) && visualHits === 0);
-  const kinds = FOCUS_KINDS.filter((kind) => found.has(kind));
-  // Most specific cues first, then the generic product shot.
-  kinds.sort((a, b) => Number(a === "product") - Number(b === "product"));
+  // Most specific cues first, then the generic product shot, then the brand-name hint.
+  const kinds: FocusKind[] = FOCUS_KINDS.filter((kind) => kind !== "product" && found.has(kind));
+  if (found.has("product") || nameHit || kinds.length === 0) kinds.push("product");
+  if (nameHit && !kinds.includes("branding")) kinds.push("branding");
   return { kinds, visualizable };
 }
 
-export function clipSignals(clip: ClipLike, productName = ""): ClipSignals {
+export function clipSignals(clip: ClipLike): ClipSignals {
   const kinds = new Set<FocusKind>(ACTION_TYPE_KINDS[clip.actionType ?? ""] ?? []);
   const text = plain([clip.action ?? "", ...(clip.suggestedNarrationKeywords ?? [])].join(" "));
   const textKinds = new Set<FocusKind>();
   for (const kind of FOCUS_KINDS) {
     if (CLIP_LEXICON[kind].test(text)) textKinds.add(kind);
   }
-  const name = nameWords(productName);
-  if (name?.test(text)) textKinds.add("branding");
   for (const kind of textKinds) kinds.add(kind);
   // A product shown in use is visible in the shot, so it also counts as a product shot.
   if (kinds.has("in_use")) kinds.add("product");
@@ -145,6 +143,52 @@ export function verdict(match: number, visualizable: boolean): "good" | "weak" |
   if (!visualizable) return "n/a";
   if (match >= GOOD_MATCH) return "good";
   return match > 0 ? "weak" : "none";
+}
+
+// --- Description reliability and the semantic bonus -----------------------------
+
+export type Confidence = "none" | "low" | "ok";
+
+// Text a model echoes from the prompt instead of describing the frame, or other non-answers.
+const PLACEHOLDER =
+  /factual visual description|^(?:brief |short )?description\.?$|^(?:unknown|n\/a|none|null|undefined|unclear|string)\.?$/i;
+const MIN_DESCRIPTION_WORDS = 3;
+const MIN_DESCRIPTION_CHARS = 12;
+
+// How far a Vision description can be trusted to say something specific about the frame.
+//   none: missing, empty, too short or an echoed placeholder (no information at all)
+//   low:  generic ("a hand holding the product") or an unspecific action type
+//   ok:   contains at least one specific visual cue
+export function descriptionConfidence(clip: ClipLike): Confidence {
+  const action = typeof clip.action === "string" ? clip.action.trim() : "";
+  const words = action.split(/\s+/).filter(Boolean).length;
+  if (action.length < MIN_DESCRIPTION_CHARS || words < MIN_DESCRIPTION_WORDS || PLACEHOLDER.test(action)) {
+    return "none";
+  }
+  if (clip.actionType === "other" || clip.actionType === "transition") return "low";
+  return clipSignals(clip).informative ? "ok" : "low";
+}
+
+// Kept small on purpose: it nudges between otherwise similar clips and must never override
+// the model ranking, variety or visibility rules. Vision descriptions can be wrong.
+export const INTENT_BONUS_MAX = 1.5;
+export const INTENT_MISMATCH_MAX = 0.75;
+export const UNRELIABLE_PENALTY = 0.5;
+
+// Adjustment to a clip's selection score for the sentence it would accompany.
+//   - invalid or empty description: small penalty, never a bonus
+//   - generic description: 0
+//   - sentences a camera cannot show: 0
+//   - specific description: +up to INTENT_BONUS_MAX for a fit, -up to INTENT_MISMATCH_MAX for a miss
+export function intentBonus(intent: SentenceIntent, clip: ClipLike): number {
+  const confidence = descriptionConfidence(clip);
+  if (confidence === "none") return -UNRELIABLE_PENALTY;
+  if (confidence === "low" || !intent.visualizable) return 0;
+  const match = intentMatch(intent, clipSignals(clip));
+  const value = match >= NEUTRAL_MATCH
+    ? (match - NEUTRAL_MATCH) * 2 * INTENT_BONUS_MAX
+    : (match - NEUTRAL_MATCH) * 2 * INTENT_MISMATCH_MAX;
+  return Number(value.toFixed(4));
 }
 
 // --- Report ------------------------------------------------------------------
@@ -201,7 +245,7 @@ export function buildMatchReport(shots: PlanShot[], analysis: AnalyzedClip[], pr
     if (sentence && !sentences.includes(sentence)) sentences.push(sentence);
   }
 
-  const signalsOf = new Map(analysis.map((clip) => [clip, clipSignals(clip, productName)] as const));
+  const signalsOf = new Map(analysis.map((clip) => [clip, clipSignals(clip)] as const));
   const clipFor = (shot: PlanShot): AnalyzedClip | undefined =>
     analysis.find(
       (clip) =>

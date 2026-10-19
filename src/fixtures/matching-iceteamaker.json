@@ -1,0 +1,113 @@
+{
+ "productName": "HomeCraft Iced Tea & Coffee Maker",
+ "sentences": [
+  "Ever wished you could make iced tea and coffee at home easily?",
+  "This HomeCraft maker brews up to 3 quarts, perfect for big gatherings.",
+  "Adjust the strength to your taste, and the push-button operation makes it super simple.",
+  "Just add tea or coffee, and let it do the work.",
+  "It's so convenient to have a full pitcher ready for the whole family.",
+  "Grab yours now in the shop below!"
+ ],
+ "clips": [
+  {
+   "action": "A hand is pouring water from a glass pitcher into the HomeCraft Iced Tea & Coffee Maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": [
+    "pouring water into the maker"
+   ]
+  },
+  {
+   "action": "A hand is pouring water from a glass pitcher into the HomeCraft Iced Tea & Coffee Maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand points to the control panel of the HomeCraft Iced Tea & Coffee Maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand is shown pressing a button on the HomeCraft Iced Tea & Coffee Maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "brief factual visual description",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "The electric iced tea and coffee maker is shown with ice cubes and tea leaves inside the pitcher.",
+   "actionType": "product_usage",
+   "sequenceRole": "setup",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "The electric iced tea and coffee maker is being used to prepare a beverage. Ice cubes are being added to the pitcher.",
+   "actionType": "product_usage",
+   "sequenceRole": "setup",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "The HomeCraft Iced Tea & Coffee Maker is shown with ice cubes and a liquid inside the pitcher, indicating the preparation of an iced beverage.",
+   "actionType": "product_usage",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand is seen pressing a button on the HomeCraft Iced Tea & Coffee Maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand presses the button on the HomeCraft Iced Tea & Coffee Maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "The HomeCraft Iced Tea & Coffee Maker is being used to pour hot liquid into a glass.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "The HomeCraft Iced Tea & Coffee Maker is being used to pour iced tea into a glass.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": [
+    "HomeCraft Iced Tea & Coffee Maker",
+    "Pouring iced tea",
+    "Glass"
+   ]
+  },
+  {
+   "action": "A hand wearing a glove is pouring hot liquid from a coffee maker into a glass.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand wearing a glove is pouring iced tea from a HomeCraft Iced Tea & Coffee Maker into a glass.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": [
+    "pouring iced tea",
+    "HomeCraft Iced Tea & Coffee Maker",
+    "glove"
+   ]
+  },
+  {
+   "action": "A hand presses a button on the ice maker.",
+   "actionType": "product_usage",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  }
+ ]
+}

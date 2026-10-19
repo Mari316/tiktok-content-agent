@@ -1,0 +1,111 @@
+{
+ "productName": "Moroccanoil Lumière du Jour Eau de Parfum",
+ "sentences": [
+  "Have you ever smelled a Mediterranean dawn?",
+  "Lumière du Jour is a floral eau de parfum.",
+  "It combines fig leaf, jasmine, and blonde woods for a sun-kissed scent.",
+  "Top notes include rock salt and juniper, middle notes orange flower, jasmine buds, and tuberose.",
+  "Base notes are white amber and luminous musks.",
+  "Try this fragrance for a morning of luxury, in the orange cart below!"
+ ],
+ "clips": [
+  {
+   "action": "showing the product in a box",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the product in a box",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand holding a perfume bottle, showing the label and details.",
+   "actionType": "detail_reveal",
+   "sequenceRole": "payoff",
+   "suggestedNarrationKeywords": [
+    "Moroccanoil Lumière du Jour Eau de Parfum",
+    "floral fragrance",
+    "Mediterranean dawn",
+    "fig leaf",
+    "jasmine",
+    "blonde woods",
+    "luminous musks"
+   ]
+  },
+  {
+   "action": "A hand holding a Moroccanoil Lumière du Jour Eau de Parfum bottle, showcasing its design and label.",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the product and its packaging",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the product in a still life setting",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand holding a pink perfume box, displaying it to the camera.",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "holding and rotating the product box",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand holding a pink perfume box with the brand name 'Moroccanoil' and product name 'Lumière du Jour' visible.",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "A hand holding a pink box of Moroccanoil Lumière du Jour Eau de Parfum, rotating it to show different angles.",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "holding the perfume bottle",
+   "actionType": "presentation",
+   "sequenceRole": "main_action",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the product and its packaging",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the Moroccanoil Lumière du Jour Eau de Parfum bottle and box",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the Moroccanoil Lumière du Jour Eau de Parfum bottle and its packaging",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  },
+  {
+   "action": "showing the perfume bottle and box",
+   "actionType": "presentation",
+   "sequenceRole": "unclear",
+   "suggestedNarrationKeywords": []
+  }
+ ]
+}
