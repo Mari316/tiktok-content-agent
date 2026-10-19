@@ -52,6 +52,8 @@ products/<PRODUCT_ID>/product.txt + products/<PRODUCT_ID>/videos/*.MOV
 
 **Пути и формат данных проверяй по `src/config.ts`, `project.config.json` и исходникам**; конкретное имя JSON монтажного плана/финального mp4 в handoff не установлено. `PRODUCT_ID` влияет на разрешение всех путей. Все шаги запускаются из корня проекта.
 
+Варианты (`VARIANT`) и режимы (`SCRIPT_MODE`, `VIDEO_MODE`) описаны в §7; команды ниже — основной pipeline.
+
 Команды, используемые по отдельности:
 
 ```bash
@@ -72,6 +74,11 @@ PRODUCT_ID=kneepillow npx tsx src/render-smart-video.ts
 `src/config.ts` читает `project.config.json`, при наличии `PRODUCT_ID` находит `products/<id>/product.txt`, видео в `products/<id>/videos/`, размещает output/analysis относительно продукта. Известные настройки включают `config.models.vision`, `config.models.ollamaUrl`, `config.voice.voiceId`, `config.voice.speed`, `config.editing.targetDurationSeconds`, clip duration/playback speed, `config.media.scriptFile` / `voiceFile`. Сверь точную структуру.
 
 Желаемый onboarding товара: только создать `products/<id>/product.txt`, положить исходники в `products/<id>/videos/`; не править код каждого товара.
+
+Особенности текущих данных (на 18.10.2026):
+- `products/moroccanoil/product.txt` содержит служебные строки (`Content requirements: ...`). Разбор конфига пропускает их в блок «PRODUCT FACTS» для модели — это шум в запросе; решение отложено (см. §10).
+- `products/kneepillow/product.txt` сейчас без раздела «Manufacturer-reported benefits»: медицинские заявления производителя модели не передаются.
+- В `products/` появилась папка `iceteamaker` (пока только видео, игнорируется Git).
 
 Для **KneePillow** использован следующий `product.txt` (история: пользователь уже сохранил его на Mac):
 
@@ -112,7 +119,7 @@ Manufacturer-reported benefits requiring careful claim review:
 5. `parseAndValidateScript()` из `src/script-validation.ts` — структурная/словесная проверка;
 6. `validateProductClaims()` — текущая лёгкая автоматическая проверка;
 7. `generateValidScript()` — генерация и точечные исправления;
-8. `prepareTtsNarration()` — пунктуационная подготовка речи без изменения слов, с fallback;
+8. `prepareTtsNarration()` — пунктуационная подготовка речи без изменения слов и **без многоточий** (если модель их добавила, берётся исходный текст), с fallback;
 9. `makeScriptFile()` — JSON полей script/cover/description/hashtags;
 10. `automaticProductMode()` — staging `.working.json` и `.working.wav`, реальная TTS, `ffprobe` для проверки WAV, `rename` только после успеха; `finally` очищает рабочие файлы.
 
@@ -222,6 +229,8 @@ and .../products/kneepillow/output/voice.wav
 - **Разнообразие источников:** мягкие бонусы/штрафы (`NEW_SOURCE_BONUS`, `SOURCE_STREAK_PENALTY`, `SOURCE_REPEAT_PENALTY*` в начале файла); принудительного чередования нет.
 - **Момент кадра:** берётся из центра кандидата (`centeredStart`); это временное правило, позже — самый интересный момент действия.
 - **Перед записью плана:** проверяется, что кадры внутри исходного видео и не пересекаются.
+- План читается и пишется по `config.media.planFile` (с `VARIANT` — в папке варианта).
+- **`VIDEO_MODE=music-only`:** без `script.json`, `voice.wav` и Ollama; оценка клипа только по полям Vision (`musicQuality`), порядок «начало → демонстрация → финал» (`storyBonus`), кадры ~1.6 с, `audioFile: null`. Подробнее — §7.
 - Известное ограничение: Vision описывает клипы очень похоже, поэтому подбор кадра под смысл фразы слабый.
 
 ### `src/render-smart-video.ts`
@@ -240,29 +249,70 @@ and .../products/kneepillow/output/voice.wav
 ### Текущий статус (18.10.2026)
 
 - KneePillow: весь pipeline пройден, ролик `products/kneepillow/output/kneepillow_001.mp4` (1080×1920, 25.80 s).
-- Moroccanoil: перемонтирован новым планировщиком — `moroccanoil_001.mp4` (uid + разнообразие) и `moroccanoil_002.mp4` (плюс центральное смещение, принят визуально). Старые `final.mp4`, `final_backup.mp4` не тронуты.
-- Git: локальный репозиторий, без remote; медиа, `.venv`, WAV/MP4 в `.gitignore`. Коммиты: checkpoint, фильтр видимости, uid/visibility/разнообразие, центральное смещение, исправление тестов.
-- Тесты `src/script-validation.test.ts`: 18 из 18 проходят (запуск: `npx tsx --test src/script-validation.test.ts`).
+- Moroccanoil: основной ролик `final.mp4`, перемонтированные `moroccanoil_001.mp4` и `moroccanoil_002.mp4` (принят визуально), варианты в `output/variants/`: `music-001` (без звука), `rewrite-001`, `angle-001` (каждый с готовым видео). В Git лежат только `script.json` и `smart-edit-plan.json` вариантов `rewrite-001` и `angle-001` и план `music-001`.
+- Реализованы все режимы из §7: `new`, `rewrite`, `new-angle`, `voiceover`, `music-only`; `VARIANT`, `SCRIPT_MODE`, `VIDEO_MODE`.
+- Git: локальный репозиторий без remote, рабочее дерево чистое; медиа, WAV/MP4 и `.venv` в `.gitignore`. История коммитов: `git log --oneline`.
+- Тесты: 56 из 56 проходят (`npx tsx --test src/*.test.ts`), `npx tsc --noEmit` чистый.
 - Не запускать повторно без причины: генерацию сценария/голоса и Vision-анализ (длительные, результаты готовы).
+- Не проверено на реальной генерации: действие строки «назови товар» в запросе (нужен запуск Qwen и Kokoro, только с разрешения). У готового `angle-001` товар в тексте не назван.
 
-## 7. Будущие функции — уже согласованное направление
+## 7. Режимы работы (реализовано)
 
-### Script generation modes
+### Переменные окружения (читает `src/config.ts`)
 
-Планируются **три независимых режима** в той же системе:
+| Переменная | Значения | Назначение |
+|---|---|---|
+| `PRODUCT_ID` | имя папки в `products/` | выбирает товар |
+| `VARIANT` | `[a-zA-Z0-9_-]+` | отдельная папка результата: `products/<id>/output/variants/<VARIANT>/` |
+| `SCRIPT_MODE` | `new` (по умолчанию), `rewrite`, `new-angle` | как писать сценарий |
+| `VIDEO_MODE` | `voiceover` (по умолчанию), `music-only` | с голосом или без |
 
-- `new` — текущая работающая генерация нового рекламного сценария для продукта. **Существующую работающую ветку НЕ менять.**
-- `rewrite` — тот же продукт и рекламный смысл, но другими словами; не менять исходные факты/benefits.
-- `new-angle` — тот же продукт, но существенно другой hook, selling angle и структура, **без выдумывания характеристик**.
+Правила:
+- **Пути определяет только `VARIANT`.** Режим пути не выбирает.
+- `SCRIPT_MODE` не `new` и `VIDEO_MODE=music-only` **требуют `VARIANT`**, иначе ошибка: так нельзя затереть основной сценарий, голос или план. `VARIANT` без `PRODUCT_ID` — тоже ошибка.
+- В папку варианта пишутся: `script.json`, `voice.wav`, `smart-edit-plan.json`, `<PRODUCT_ID>_NNN.mp4`. Общие входы (`selected-candidates.json`, `actions-analysis.json`, `visibility-validation.json`) остаются в папке анализа продукта.
+- `config.media.planFile` — единый путь к плану; планировщик и рендер используют его.
+- `generate-script.ts` не перезаписывает существующий вариант (нужно новое имя `VARIANT`).
+- Без `VARIANT` и без режимов всё работает как раньше (регрессия проверена: план Moroccanoil идентичен).
 
-Не создавать копии целого `generate-script.ts` для каждого режима; добавить модульно, разделяя общие зависимости/валидацию, сохраняя `new` и интерфейсы downstream. Режимы пока **планы, не считай реализованными**.
+### Режимы сценария (`src/generate-script.ts`, запросы — `src/script-prompts.ts`)
 
-### Video modes
+Общий цикл для всех режимов: попытки написания, regex-проверка claims, Kokoro, окно 23–26 с, временные `.working`-файлы. Различается только блок задания в запросе.
 
-- `Voiceover Video` — текущий pipeline: AI script → Kokoro → action analysis → FFmpeg с голосом.
-- `Music Only Video` — **будущий режим внутри ТОЙ ЖЕ архитектуры**, без второго AI-агента: AI анализирует кадры, выбирает лучшие ракурсы/фрагменты, FFmpeg монтирует **без озвучки**, пользователь добавляет музыку потом в TikTok. По возможности ритмичные смены планов, фокус на самом товаре. Пока **идея, не готовая функция**.
+- **`new`** — прежняя генерация. Её запрос зафиксирован golden-тестом (`src/script-prompts.golden.json`): менять только осознанно, вместе с обновлением эталона и показом разницы.
+- **`rewrite`** — перепись основного `script.json` другими словами, те же факты. Стартовая цель по словам берётся из исходника. В `script.json` пишутся `mode`, `sourceScript`, `similarityToSource` (предупреждение при > 0.6, без отказа).
+- **`new-angle`** — другой hook и структура. Стиль hook'а выбирается ротацией (`hookStyleFor`, 5 стилей, по числу существующих сценариев); в запрос попадают hook'и и CTA прежних сценариев (до 4). Пишутся `mode`, `hookStyle`, `earlierScripts`, `similarityToSource` (предупреждение при > 0.4).
+- **Во всех режимах:** запрос просит естественно назвать товар один-два раза; `mentionsProduct()` только предупреждает в логе (бренд, длинное слово названия 7+ букв или два слова подряд; одно короткое слово не считается). Подготовка TTS не вставляет многоточия.
 
-Общие правила: никаких платных API, никаких дубликатов архитектуры, понятная конфигурация через один режим, не ломать существующий render.
+### Режимы видео
+
+- **`voiceover`** — pipeline: сценарий → Kokoro → план по смыслу фраз (1 вызов Qwen) → рендер с голосом.
+- **`music-only`** (`VIDEO_MODE=music-only`) — без `script.json`, `voice.wav`, Kokoro и **без Ollama**. Длина = `editing.targetDurationSeconds`, кадры ~1.6 с. Клипы оцениваются только по полям анализа Vision и расставляются как «начало → демонстрация → финал» (`storyBonus`). В плане `audioFile: null`, `mode: "music-only"`; рендер ставит `-an` (видео без звука, музыку добавляют в TikTok). Выразительность ограничена тем, что Vision описывает клипы почти одинаково.
+
+### Команды запуска (одна команда за раз; после каждого видео давать `open`, см. §9)
+
+```bash
+# основной pipeline
+PRODUCT_ID=moroccanoil npx tsx src/generate-script.ts            # Qwen + Kokoro, минуты; перезаписывает основной сценарий
+PRODUCT_ID=moroccanoil npx tsx src/create-smart-edit-plan.ts     # 1 вызов Qwen, ~1 мин
+PRODUCT_ID=moroccanoil npx tsx src/render-smart-video.ts         # только FFmpeg
+
+# перепись или новый угол в отдельной папке варианта
+PRODUCT_ID=moroccanoil VARIANT=rewrite-001 SCRIPT_MODE=rewrite   npx tsx src/generate-script.ts
+PRODUCT_ID=moroccanoil VARIANT=angle-001   SCRIPT_MODE=new-angle npx tsx src/generate-script.ts
+PRODUCT_ID=moroccanoil VARIANT=rewrite-001 npx tsx src/create-smart-edit-plan.ts
+PRODUCT_ID=moroccanoil VARIANT=rewrite-001 npx tsx src/render-smart-video.ts
+
+# видео без озвучки (без Qwen и Kokoro)
+PRODUCT_ID=moroccanoil VARIANT=music-001 VIDEO_MODE=music-only npx tsx src/create-smart-edit-plan.ts
+PRODUCT_ID=moroccanoil VARIANT=music-001 npx tsx src/render-smart-video.ts
+
+# проверки (без AI)
+npx tsc --noEmit
+npx tsx --test src/*.test.ts
+```
+
+Общие правила: никаких платных API, никаких дубликатов архитектуры, не ломать существующий render.
 
 ## 8. UX, стиль и рекламная логика
 
@@ -288,15 +338,20 @@ and .../products/kneepillow/output/voice.wav
 - Не считать approval regex или AI аудитора гарантией прохождения TikTok moderation. Итоговая проверка рекламы человеком полезна.
 - Процесс: перед правкой кода показать план и дождаться подтверждения; затем `tsc --noEmit`, `git diff`, и только после проверки результата — отдельный коммит по слову пользователя.
 - Не запускать Qwen, Kokoro, Vision и рендер без явного разрешения; одна команда за раз.
+- **После каждого рендера всегда давать точную macOS-команду `open <полный путь к MP4>`**: путь брать из лога рендера (с `PRODUCT_ID` и `VARIANT`), имя файла не угадывать.
+- Не перезаписывать готовые файлы: новые результаты — в новый `VARIANT`. Перед записью проверять, что цель не существует.
 
 ## 10. Очередь задач
 
-Первичный аудит выполнен. Следующие задачи (каждая — отдельным шагом, с планом до правки):
+Сделано: аудит, git-checkpoint, исправление фильтра видимости, `uid`/ключи/разнообразие/центральное смещение в планировщике, тесты, модель и URL из конфига, `VARIANT` и режимы (`rewrite`, `new-angle`, `music-only`), запрет многоточий в TTS, просьба назвать товар.
 
-1. ~~`generate-script.ts` не читает модель и URL из конфига~~ — сделано: приоритет `OLLAMA_MODEL`/`OLLAMA_HOST` > `models.text`/`models.ollamaUrl` в `project.config.json` > значения по умолчанию.
-2. Подбор кадров по смыслу фразы: Vision описывает клипы почти одинаково; решение зависит от разнообразия съёмок и промпта анализа (дорогой повторный анализ ~20 мин).
-3. Выбор самого интересного момента действия вместо центра кандидата.
-4. Режимы сценария `rewrite` и `new-angle` (модульно, без копии генератора) и режим `music-only` (ветки в планировщике и рендере).
-5. Уменьшение вызовов Ollama: убрать необязательные (visibility, пунктуация TTS), кешировать скорость речи голоса.
+Осталось (каждая задача — отдельным шагом, с планом до правки):
+
+1. Проверить действие строки «назови товар» на настоящей генерации (Qwen + Kokoro, только с разрешения), например `VARIANT=angle-002 SCRIPT_MODE=new-angle`.
+2. Подбор кадров по смыслу фразы: переработать запрос Vision (повторный анализ ~20 мин) и снимать более разнообразный материал.
+3. Самый интересный момент действия вместо центра кандидата.
+4. Меньше вызовов Ollama: необязательная подготовка пунктуации TTS, проверка видимости, кеш скорости речи.
+5. Очистить `products/moroccanoil/product.txt` от служебных строк в блоке фактов.
+6. Добавить остальные тестовые файлы в `npm test` (сейчас он запускает только `script-validation`).
 
 **Главное правило:** не ломать успешно работающие генератор сценариев, Kokoro и кеш анализатора ради абстрактного рефакторинга.
