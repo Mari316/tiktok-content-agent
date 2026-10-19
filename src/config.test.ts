@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -187,5 +187,63 @@ describe("loadConfig ignores writer-instruction sections", () => {
     assert.deepEqual(product.features, ["Brand: Demo"]);
     assert.ok(!product.description.includes("strong hook"));
     assert.equal(product.name, "Demo");
+  });
+});
+
+describe("voice settings", () => {
+  const rewrite = (change: (config: { voice: Record<string, unknown> }) => void) => {
+    const raw = JSON.parse(readFileSync(configPath, "utf8"));
+    change(raw);
+    writeFileSync(configPath, JSON.stringify(raw));
+  };
+
+  it("the shipped settings are af_heart at speed 1.0 with a 0.01 s sentence gap", () => {
+    process.env.PRODUCT_ID = "demo";
+    const { voice } = loadConfig(configPath);
+    assert.equal(voice.voiceId, "af_heart");
+    assert.equal(voice.speed, 1);
+    assert.equal(voice.sentenceGapSeconds, 0.01);
+  });
+
+  it("the gap is optional", () => {
+    process.env.PRODUCT_ID = "demo";
+    rewrite((config) => delete config.voice.sentenceGapSeconds);
+    assert.equal(loadConfig(configPath).voice.sentenceGapSeconds, undefined);
+  });
+
+  it("rejects an invalid gap", () => {
+    process.env.PRODUCT_ID = "demo";
+    for (const bad of [-0.1, 2, "x", null]) {
+      rewrite((config) => (config.voice.sentenceGapSeconds = bad));
+      assert.throws(() => loadConfig(configPath), /sentenceGapSeconds/, String(bad));
+    }
+    rewrite((config) => (config.voice.sentenceGapSeconds = 0));
+    assert.equal(loadConfig(configPath).voice.sentenceGapSeconds, 0);
+  });
+});
+
+
+describe("picture similarity settings", () => {
+  const rewrite = (value: unknown) => {
+    const raw = JSON.parse(readFileSync(configPath, "utf8"));
+    if (value === undefined) delete raw.editing.similarity;
+    else raw.editing.similarity = value;
+    writeFileSync(configPath, JSON.stringify(raw));
+  };
+
+  it("are optional and accepted when they are non-negative numbers with known names", () => {
+    process.env.PRODUCT_ID = "demo";
+    rewrite(undefined);
+    assert.equal(loadConfig(configPath).editing.similarity, undefined);
+    rewrite({ duplicateBelow: 10, similarBelow: 30 });
+    assert.deepEqual(loadConfig(configPath).editing.similarity, { duplicateBelow: 10, similarBelow: 30 });
+  });
+
+  it("are rejected when they have unknown names or bad values", () => {
+    process.env.PRODUCT_ID = "demo";
+    for (const bad of [{ nonsense: 3 }, { duplicateBelow: -1 }, { duplicateBelow: "x" }, [1], null]) {
+      rewrite(bad);
+      assert.throws(() => loadConfig(configPath), /editing\.similarity/, JSON.stringify(bad));
+    }
   });
 });

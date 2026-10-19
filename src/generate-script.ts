@@ -11,6 +11,7 @@ import {
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
 } from "./script-validation.js";
+import { timingsForNarration, type VoiceTimings } from "./voice-timings.js";
 import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
 
 const execFileAsync = promisify(execFile);
@@ -29,6 +30,8 @@ const MAX_GENERATION_ATTEMPTS = 6;
 const FALLBACK_WORD_TOLERANCE = 14;
 
 // Measured at Kokoro speed 0.9: ~69 words ~ 26.4s (about 2.6 words/second).
+// Voiced sentence by sentence at speed 1.0 with 0.01 s gaps (the current setting) the rate is
+// about the same (69 words ~ 24.0s); the voice loop below recalibrates from the real WAV anyway.
 // For a 23-26s window the midpoint (24.5s) is ~64 words.
 const INITIAL_WORD_TARGET = 64;
 
@@ -75,6 +78,8 @@ type ScriptFile = {
     ttsNarration?: string;
   };
   actualVoiceDurationSeconds?: number;
+  // Exact start/end of every voiced sentence (see voice-timings.ts), for the edit planner.
+  voiceTimings?: VoiceTimings;
   // Only written for variants (rewrite / new-angle).
   mode?: string;
   sourceScript?: string;
@@ -490,6 +495,7 @@ async function automaticProductMode(
   voiceOutput: string,
   voiceId: string,
   voiceSpeed: number,
+  voiceGapSeconds: number,
   modeSetup?: ModeSetup
 ): Promise<void> {
   const outputPath = path.resolve(options.output!);
@@ -498,6 +504,7 @@ async function automaticProductMode(
   await mkdir(path.dirname(voicePath), { recursive: true });
   const temporaryScript = `${outputPath}.working.json`;
   const temporaryVoice = `${voicePath}.working.wav`;
+  const temporaryTimings = `${voicePath}.working.timings.json`;
 
   // Midpoint of the accepted voice window (e.g. 24.5s for 23-26s).
   const targetSeconds = (MIN_VOICE_DURATION_SECONDS + MAX_VOICE_DURATION_SECONDS) / 2;
@@ -543,7 +550,7 @@ async function automaticProductMode(
 
       await execFileAsync(
         ".venv/bin/python",
-        ["src/generate-voice.py", "--input", temporaryScript, "--output", temporaryVoice, "--voice", voiceId, "--speed", String(voiceSpeed)],
+        ["src/generate-voice.py", "--input", temporaryScript, "--output", temporaryVoice, "--voice", voiceId, "--speed", String(voiceSpeed), "--gap", String(voiceGapSeconds), "--timings", temporaryTimings],
         { maxBuffer: 10 * 1024 * 1024 }
       );
 
@@ -552,6 +559,15 @@ async function automaticProductMode(
 
       if (seconds >= MIN_VOICE_DURATION_SECONDS && seconds <= MAX_VOICE_DURATION_SECONDS) {
         candidate.actualVoiceDurationSeconds = Number(seconds.toFixed(3));
+        // Timings are kept only when they describe exactly this narration; otherwise the script
+        // is saved without them (the planner then falls back to its word-count estimate).
+        try {
+          const timings = timingsForNarration(JSON.parse(await readFile(temporaryTimings, "utf8")), candidate.script.ttsNarration ?? candidate.script.fullNarration);
+          if (timings) candidate.voiceTimings = timings;
+          else console.warn("Voice timings do not match the narration; saving the script without them.");
+        } catch (error) {
+          console.warn(`Voice timings could not be read (${(error as Error).message}); saving the script without them.`);
+        }
         await writeFile(temporaryScript, `${JSON.stringify(candidate, null, 2)}\n`, "utf8");
         // Replace final files only after a successful duration check.
         await rename(temporaryScript, outputPath);
@@ -584,6 +600,7 @@ async function automaticProductMode(
   } finally {
     await rm(temporaryScript, { force: true });
     await rm(temporaryVoice, { force: true });
+    await rm(temporaryTimings, { force: true });
   }
 }
 
@@ -693,6 +710,7 @@ async function main(): Promise<void> {
       resolveProjectPath(config.media.voiceFile),
       config.voice.voiceId,
       config.voice.speed,
+      config.voice.sentenceGapSeconds ?? 0.01,
       modeSetup
     );
     return;

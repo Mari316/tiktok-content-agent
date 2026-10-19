@@ -41,6 +41,8 @@ export type ProjectConfig = {
     provider: string;
     voiceId: string;
     speed: number;
+    // Silence between sentences, seconds. Optional: 0.01 when missing.
+    sentenceGapSeconds?: number;
   };
   editing: {
     format: string;
@@ -61,6 +63,8 @@ export type ProjectConfig = {
     requireProductVisible: boolean;
     avoidRepeatedShots: boolean;
     matchVisualsToNarration: boolean;
+    // Optional limits for "identical" and "looks alike" shots (see shot-similarity.ts); defaults are used when absent.
+    similarity?: Record<string, number>;
   };
   paths: {
     framesDirectory: string;
@@ -291,6 +295,23 @@ export function loadConfig(
     playbackSpeed.normal > playbackSpeed.maximum
   ) {
     throw new Error("Invalid playback speed settings");
+  }
+
+  const similarity = config.editing?.similarity;
+  if (similarity !== undefined) {
+    const known = ["identicalBelow", "duplicateBelow", "continuousBelow", "similarBelow", "nearGapSeconds", "takeGapSeconds"];
+    if (
+      typeof similarity !== "object" ||
+      similarity === null ||
+      Object.entries(similarity).some(([key, value]) => !known.includes(key) || typeof value !== "number" || !Number.isFinite(value) || value < 0)
+    ) {
+      throw new Error(`Invalid editing.similarity (use non-negative numbers named ${known.join(", ")})`);
+    }
+  }
+
+  const gap = config.voice?.sentenceGapSeconds;
+  if (gap !== undefined && (!Number.isFinite(gap) || gap < 0 || gap > 1)) {
+    throw new Error("Invalid voice.sentenceGapSeconds (use 0 to 1 second)");
   }
 
   return config;
