@@ -154,7 +154,7 @@ describe("descriptionConfidence", () => {
 });
 
 describe("intentBonus", () => {
-  const buttonIntent = { kinds: ["detail" as const], visualizable: true };
+  const buttonIntent = { kinds: ["detail" as const], visualizable: true, strict: true };
   const good = { action: "A hand is pressing a button on the machine", actionType: "product_usage" };
   const miss = { action: "A hand is pouring water from a pitcher into the maker", actionType: "product_usage" };
 
@@ -162,6 +162,23 @@ describe("intentBonus", () => {
     assert.equal(intentBonus(buttonIntent, good), INTENT_BONUS_MAX);
     assert.equal(intentBonus(buttonIntent, miss), -INTENT_MISMATCH_MAX);
     assert.ok(INTENT_BONUS_MAX <= 2 && INTENT_MISMATCH_MAX < INTENT_BONUS_MAX);
+  });
+
+  it("an unusable description is always rated below a clip that is known not to fit", () => {
+    assert.ok(UNRELIABLE_PENALTY > INTENT_MISMATCH_MAX);
+    assert.ok(intentBonus(buttonIntent, { action: "brief factual visual description" }) < intentBonus(buttonIntent, miss));
+  });
+
+  it("only rates a miss down when the sentence itself names something visible", () => {
+    const soft = { kinds: ["branding" as const, "product" as const], visualizable: true, strict: false };
+    assert.equal(intentBonus(soft, miss), 0);
+    assert.equal(intentBonus(soft, { action: "Close view of the label with the brand logo", actionType: "detail_reveal" }), INTENT_BONUS_MAX);
+  });
+
+  it("asking only for the product prefers no clip", () => {
+    const onlyProduct = { kinds: ["product" as const], visualizable: true, strict: false };
+    assert.equal(intentBonus(onlyProduct, good), 0);
+    assert.equal(intentBonus(onlyProduct, miss), 0);
   });
 
   it("never gives a positive bonus to invalid or generic descriptions", () => {

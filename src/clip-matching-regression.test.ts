@@ -77,13 +77,18 @@ describe("Moroccanoil: a visible label or brand name is preferred for brand sent
   const rows = matrix(fixture);
   const labelled = (clip: ClipLike & { action: string }) => /label|brand name/i.test(clip.action);
 
+  it("a sentence that only names the product does not make labelled clips scarce", () => {
+    const index = fixture.sentences.findIndex((sentence) => /^Lumi.re du Jour is a floral/.test(sentence));
+    assert.ok(rows[index].every((value) => value === 0));
+  });
+
   it("has clips that really mention a label or brand name", () => {
     assert.ok(fixture.clips.some(labelled));
   });
 
-  it("the brand sentence and the closing call to action favor labelled clips", () => {
+  it("the closing call to action favors labelled clips", () => {
     fixture.sentences.forEach((sentence, index) => {
-      if (!/^Lumi.re du Jour is a floral|^Try this fragrance/.test(sentence)) return;
+      if (!/^Try this fragrance/.test(sentence)) return;
       const best = Math.max(...rows[index]);
       assert.ok(best > 0, sentence);
       fixture.clips.forEach((clip, clipIndex) => {
@@ -93,7 +98,7 @@ describe("Moroccanoil: a visible label or brand name is preferred for brand sent
   });
 
   it("clips that only repeat the product name get less than clips with a visible label", () => {
-    const index = fixture.sentences.findIndex((sentence) => /^Lumi.re du Jour is a floral/.test(sentence));
+    const index = fixture.sentences.findIndex((sentence) => /^Try this fragrance/.test(sentence));
     const best = Math.max(...rows[index]);
     fixture.clips.forEach((clip, clipIndex) => {
       if (!labelled(clip) && /Moroccanoil/.test(clip.action)) assert.ok(rows[index][clipIndex] < best, clip.action);
@@ -121,10 +126,10 @@ describe("Iced Tea Maker: actions that fit the sentence win, broken descriptions
     for (const press of pressing) for (const pour of pouring) assert.ok(row[press.i] > row[pour.i]);
   });
 
-  it("the clip with a placeholder description is penalized and never beats a clip that fits", () => {
+  it("the clip with a placeholder description has the lowest bonus for every sentence", () => {
     for (const row of rows) {
       assert.equal(row[placeholder], -UNRELIABLE_PENALTY);
-      for (const value of row) if (value > 0) assert.ok(row[placeholder] < value);
+      assert.equal(row[placeholder], Math.min(...row));
     }
   });
 

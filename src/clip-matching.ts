@@ -10,6 +10,10 @@ export type SentenceIntent = {
   kinds: FocusKind[];
   // False for sentences about things a camera cannot show (scent, notes, sound).
   visualizable: boolean;
+  // True when the sentence itself names something visible (a material, a part, a use...).
+  // Only then may a clip that lacks it be rated down; hints from the opening, the
+  // call to action or a spoken brand name only ever add a preference.
+  strict?: boolean;
 };
 
 export type ClipLike = {
@@ -35,7 +39,7 @@ const SENTENCE_LEXICON: Record<Exclude<FocusKind, "product">, RegExp> = {
   packaging: /\b(box|boxed|pack|package|packaging|unbox|unboxing|carton|wrapper|gift)\b/,
   in_use:
     /\b(use|used|using|wear|wearing|worn|apply|applying|pour|pouring|spray|spraying|drink|drinking|sleep|sleeping|sleeper|sleepers|fits|between|hold|holds|holding|carry|carrying)\b/,
-  branding: /\b(brand|collection|label|logo|signature)\b/,
+  branding: /\b(brand|label|logo)\b/,
 };
 
 const CLIP_LEXICON: Record<FocusKind, RegExp> = {
@@ -90,7 +94,8 @@ export function sentenceIntent(
   for (const kind of Object.keys(SENTENCE_LEXICON) as Array<keyof typeof SENTENCE_LEXICON>) {
     if (SENTENCE_LEXICON[kind].test(text)) found.add(kind);
   }
-  // A spoken brand name mostly asks for the product itself; the logo is only a secondary wish.
+  // A spoken brand name only asks for the product itself; the logo shot belongs to the call
+  // to action, so a name in the middle of the script must not make labelled clips scarce.
   const nameHit = nameWords(productName)?.test(text) ?? false;
 
   const visualHits = found.size;
@@ -102,11 +107,10 @@ export function sentenceIntent(
 
   // The opening and the call to action ask for the product itself, which a camera can always show.
   const visualizable = isFirst || isCta || !(ABSTRACT.test(text) && visualHits === 0);
-  // Most specific cues first, then the generic product shot, then the brand-name hint.
+  // Most specific cues first, then the generic product shot.
   const kinds: FocusKind[] = FOCUS_KINDS.filter((kind) => kind !== "product" && found.has(kind));
   if (found.has("product") || nameHit || kinds.length === 0) kinds.push("product");
-  if (nameHit && !kinds.includes("branding")) kinds.push("branding");
-  return { kinds, visualizable };
+  return { kinds, visualizable, strict: visualHits > 0 };
 }
 
 export function clipSignals(clip: ClipLike): ClipSignals {
@@ -173,22 +177,27 @@ export function descriptionConfidence(clip: ClipLike): Confidence {
 // the model ranking, variety or visibility rules. Vision descriptions can be wrong.
 export const INTENT_BONUS_MAX = 1.5;
 export const INTENT_MISMATCH_MAX = 0.75;
-export const UNRELIABLE_PENALTY = 0.5;
+// A clip with no usable description must never beat a clip that is known not to fit. It is also
+// larger than the credit such a clip gets from the description-similarity rule of the planner
+// (a description that says nothing looks "different" from every other clip).
+export const UNRELIABLE_PENALTY = 3;
 
 // Adjustment to a clip's selection score for the sentence it would accompany.
-//   - invalid or empty description: small penalty, never a bonus
+//   - invalid or empty description: penalty, never a bonus
 //   - generic description: 0
-//   - sentences a camera cannot show: 0
-//   - specific description: +up to INTENT_BONUS_MAX for a fit, -up to INTENT_MISMATCH_MAX for a miss
+//   - sentence a camera cannot show, or that only asks for "the product": 0 (nothing to prefer)
+//   - specific description: +up to INTENT_BONUS_MAX for a fit; a miss is rated down by up to
+//     INTENT_MISMATCH_MAX only when the sentence itself names something visible (strict)
 export function intentBonus(intent: SentenceIntent, clip: ClipLike): number {
   const confidence = descriptionConfidence(clip);
   if (confidence === "none") return -UNRELIABLE_PENALTY;
   if (confidence === "low" || !intent.visualizable) return 0;
-  const match = intentMatch(intent, clipSignals(clip));
-  const value = match >= NEUTRAL_MATCH
-    ? (match - NEUTRAL_MATCH) * 2 * INTENT_BONUS_MAX
-    : (match - NEUTRAL_MATCH) * 2 * INTENT_MISMATCH_MAX;
-  return Number(value.toFixed(4));
+  // "Show the product" fits every clip, so it must not make any clip scarce.
+  const specific = intent.kinds.filter((kind) => kind !== "product");
+  if (specific.length === 0) return 0;
+  const match = intentMatch({ kinds: specific, visualizable: true }, clipSignals(clip));
+  if (match >= NEUTRAL_MATCH) return Number(((match - NEUTRAL_MATCH) * 2 * INTENT_BONUS_MAX).toFixed(4));
+  return intent.strict ? Number(((match - NEUTRAL_MATCH) * 2 * INTENT_MISMATCH_MAX).toFixed(4)) : 0;
 }
 
 // --- Report ------------------------------------------------------------------

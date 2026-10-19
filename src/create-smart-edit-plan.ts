@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { loadConfig, resolveProjectPath } from "./config";
 import { canCover, planShotDurations } from "./shot-durations";
+import { descriptionConfidence, intentBonus, sentenceIntent } from "./clip-matching";
 
 type AnalyzedClip = {
   id: number;
@@ -652,6 +653,21 @@ async function main() {
     ? [{ start: 0, end: audioDuration, text: "" }]
     : sentenceTimings(sentences, audioDuration);
 
+  // Voiceover only: what each sentence asks the viewer to see, used for a small, conservative
+  // preference for clips whose Vision description fits it (see clip-matching.ts).
+  const intents = MUSIC_ONLY
+    ? []
+    : sentences.map((sentence, index) => sentenceIntent(sentence, index, sentences.length, config.product.name));
+  if (!MUSIC_ONLY) {
+    const unreliable = candidates.filter((clip) => descriptionConfidence(clip) === "none");
+    if (unreliable.length > 0) {
+      console.warn(
+        `Warning: ${unreliable.length} clip(s) have no usable Vision description and are treated as low confidence:\n` +
+        unreliable.map((clip) => `  - ${clipKey(clip)}`).join("\n")
+      );
+    }
+  }
+
   const usedUids = new Set<number>();
   const clips: PlannedClip[] = [];
 
@@ -683,7 +699,7 @@ async function main() {
       clips,
       MUSIC_ONLY
         ? (clip) => storyBonus(clip, (cursor + outputDuration / 2) / audioDuration)
-        : undefined,
+        : (clip) => intentBonus(intents[sentenceIndex], clip),
       durations.slice(shotIndex + 1)
     );
 
