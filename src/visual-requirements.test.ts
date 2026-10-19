@@ -211,3 +211,56 @@ describe("summarizeRequirements", () => {
     });
   });
 });
+
+describe("wording that looks like an action but is not (found on the second Iced Tea Maker script)", () => {
+  const NAME = "HomeCraft Iced Tea & Coffee Maker";
+
+  it("'add ... to your cart' is a purchase call, not adding material", () => {
+    for (const text of [
+      "Add the HomeCraft Iced Tea & Coffee Maker to your cart now!",
+      "Add this tea kettle to your basket today.",
+      "Put the sugar grinder in your cart before it is gone.",
+    ]) {
+      const requirement = one(text, NAME);
+      assert.ok(!cuesOf(requirement).includes("loose_material_or_spoon"), text);
+      assert.ok(!cuesOf(requirement).includes("item_placed_in_container"), text);
+      assert.equal(requirement.needsLiteralShot, false, text);
+    }
+  });
+
+  it("a real 'add' action is still found, and the purchase rule does not leak into it", () => {
+    assert.ok(cuesOf(one("Just add tea or coffee, and let it do the work.", NAME)).includes("loose_material_or_spoon"));
+    assert.ok(cuesOf(one("Add a spoonful of sugar.", NAME)).includes("loose_material_or_spoon"));
+    // a sentence that does both keeps the action only when it is not a purchase call
+    assert.ok(!cuesOf(one("Add tea, then add it to your cart.", NAME)).includes("loose_material_or_spoon"));
+  });
+
+  it("filling a reservoir, tank or jug is liquid being poured", () => {
+    for (const text of ["Just fill the water reservoir and press a button.", "Fill the tank to the line.", "Fill up the jug first.", "Fill your kettle."]) {
+      assert.ok(cuesOf(one(text, NAME)).includes("liquid_pouring"), text);
+    }
+    assert.ok(cuesOf(one("Fill your glass with ice.", NAME)).includes("liquid_pouring"), "the old wording still works");
+  });
+
+  it("'fill the water reservoir and press a button' wants both the pour and the press", () => {
+    const requirement = one("Just fill the water reservoir and press a button.", NAME);
+    assert.deepEqual(cuesOf(requirement), ["liquid_pouring", "button_pressed"]);
+    assert.equal(requirement.ceiling, "confirmed");
+  });
+
+  it("a brew setting is not liquid being poured, but brewing still is", () => {
+    for (const text of ["Adjust the brew strength to your liking.", "Change the brewing time as you like.", "Pick a brew setting."]) {
+      assert.ok(!cuesOf(one(text, NAME)).includes("liquid_pouring"), text);
+    }
+    for (const text of ["It brews up to 3 quarts.", "Picture brewing iced tea in your kitchen.", "Brew a full pitcher."]) {
+      assert.ok(cuesOf(one(text, NAME)).includes("liquid_pouring"), text);
+    }
+  });
+
+  it("does not depend on the product name", () => {
+    for (const name of ["Alpha One", "Zeta Nine Pro"]) {
+      assert.deepEqual(cuesOf(one("Add it to your cart now!", name)), []);
+      assert.deepEqual(cuesOf(one("Just fill the water reservoir and press a button.", name)), ["liquid_pouring", "button_pressed"]);
+    }
+  });
+});

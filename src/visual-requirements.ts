@@ -64,13 +64,19 @@ type Rule = { cue: CueName; test: (text: string) => boolean };
 const ADD_VERB = /\b(?:add|adds|added|adding|put|puts|putting|toss|tosses|drop|drops|dropping|measure|measures|pour in)\b/;
 const LOOSE_MATERIAL = /\b(?:tea|coffee|grounds?|leaves|powder|sugar|salt|spices?|seeds?|granules?|flakes?)\b(?!\s*bags?)/;
 
+// Words that make a sentence a purchase call ("add it to your cart"): "add" there is not an action on camera.
+const PURCHASE_CALL = /\b(?:cart|basket|checkout)\b/;
+// "brew strength" is a setting, not liquid being poured.
+const BREW_SETTING = /\bbrew(?:s|ed|ing)?\s+(?:strength|setting|settings|level|time)\b/g;
+const LOOSE_ADD_CUES: ReadonlySet<CueName> = new Set<CueName>(["loose_material_or_spoon", "item_placed_in_container"]);
+
 // Action words, written for any product. Each rule yields a primary cue.
 const ACTION_RULES: Rule[] = [
   {
     cue: "liquid_pouring",
     test: (t) =>
       /\b(?:pour|pours|poured|pouring|refill|refills|refilled|refilling|brew|brews|brewed|brewing|steep|steeps|steeped|steeping|drip|drips|dripping)\b/.test(t) ||
-      /\bfill(?:s|ed|ing)?\s+(?:up\s+)?(?:your\s+|a\s+|the\s+)?(?:glass|cup|mug|pitcher|bottle|carafe)\b/.test(t),
+      /\bfill(?:s|ed|ing)?\s+(?:up\s+)?(?:your\s+|a\s+|the\s+)?(?:water\s+)?(?:glass|cup|mug|pitcher|bottle|carafe|reservoir|tank|jug|kettle|container)\b/.test(t),
   },
   {
     cue: "loose_material_or_spoon",
@@ -116,7 +122,8 @@ export function extractRequirements(narration: unknown, productName: string): Vi
   const sentences = splitScript(narration);
   return sentences.map((sentence, index) => {
     const intent = sentenceIntent(sentence, index, sentences.length, productName);
-    const text = sentence.toLowerCase();
+    const text = sentence.toLowerCase().replace(BREW_SETTING, " ");
+    const purchase = PURCHASE_CALL.test(text);
     const base = { sentenceIndex: index, sentence, focus: intent.kinds };
 
     if (!intent.visualizable) {
@@ -130,7 +137,9 @@ export function extractRequirements(narration: unknown, productName: string): Vi
       };
     }
 
-    const primary = new Set<CueName>(ACTION_RULES.filter((rule) => rule.test(text)).map((rule) => rule.cue));
+    const primary = new Set<CueName>(
+      ACTION_RULES.filter((rule) => rule.test(text) && !(purchase && LOOSE_ADD_CUES.has(rule.cue))).map((rule) => rule.cue)
+    );
     const supporting = new Set<CueName>();
 
     // Hints from what the sentence asks to see. When the sentence names an action, only the action
