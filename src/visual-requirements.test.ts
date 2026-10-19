@@ -46,7 +46,8 @@ describe("Iced Tea Maker script", () => {
     assert.equal(add.needsLiteralShot, true);
     assert.deepEqual(cuesOf(add), ["loose_material_or_spoon", "item_placed_in_container"]);
     assert.deepEqual(add.cues.map((c) => c.role), ["primary", "supporting"]);
-    assert.equal(add.ceiling, "confirmed");
+    // Neither cue is reliable any more, so a single frame can never confirm this sentence.
+    assert.equal(add.ceiling, "likely");
   });
 
   it("never lets the system confirm the push-button sentence", () => {

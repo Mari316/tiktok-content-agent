@@ -40,12 +40,17 @@ describe("visual cue registry", () => {
 });
 
 describe("trust tiers follow the measurements", () => {
-  it("pouring and loose material were reliable positive signals", () => {
-    for (const name of ["liquid_pouring", "loose_material_or_spoon"] as const) {
-      const cue = getCue(name);
-      assert.equal(cue.tier, "reliable");
-      assert.equal(cue.evidence?.falseAlarms, 0);
-    }
+  it("pouring was a reliable positive signal", () => {
+    const cue = getCue("liquid_pouring");
+    assert.equal(cue.tier, "reliable");
+    assert.equal(cue.evidence?.falseAlarms, 0);
+  });
+
+  it("loose material is uncertain: the full-footage run gave a false yes and missed the real scoop", () => {
+    const cue = getCue("loose_material_or_spoon");
+    assert.equal(cue.tier, "uncertain");
+    assert.equal(maxAutomaticConfidence("loose_material_or_spoon"), "likely");
+    assert.match(cue.evidence?.note ?? "", /T1-e/);
   });
 
   it("paper tea bags and similar items gave false alarms, so they need confirmation", () => {
@@ -97,7 +102,8 @@ describe("what the system may conclude by itself", () => {
 
   it("alternative cues take the best ceiling, and no cues means no ceiling", () => {
     assert.equal(bestCeiling(["button_pressed", "item_placed_in_container"]), "likely");
-    assert.equal(bestCeiling(["item_placed_in_container", "loose_material_or_spoon"]), "confirmed");
+    assert.equal(bestCeiling(["item_placed_in_container", "loose_material_or_spoon"]), "likely");
+    assert.equal(bestCeiling(["liquid_pouring", "loose_material_or_spoon"]), "confirmed");
     assert.equal(bestCeiling([]), null);
   });
 });

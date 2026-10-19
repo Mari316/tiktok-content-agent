@@ -66,14 +66,14 @@ const REGISTRY: readonly Cue[] = Object.freeze([
   {
     name: "loose_material_or_spoon",
     question: "Loose material (leaves, grounds, powder, granules) or a spoon scooping it is clearly visible.",
-    tier: "reliable",
+    tier: "uncertain",
     evidence: {
       source: BENCHMARK,
       positives: 2,
       found: 2,
       negatives: 14,
       falseAlarms: 0,
-      note: "Separated loose tea from paper tea bags correctly; only two positive examples so far.",
+      note: "Correct on both benchmark examples, but the neutral-prompt run on all 43 Iced Tea Maker moments (T1-e) gave one yes, and it was false (pouring water); the real scooping frame was missed. Two examples were too few to trust it.",
     },
   },
   {

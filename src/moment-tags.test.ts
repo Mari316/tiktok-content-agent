@@ -286,15 +286,23 @@ describe("ranking moments for a requirement", () => {
   it("supporting alternatives count for less than the primary cue", () => {
     const file = fileWith([
       [moments[0], [frame(1, { item_placed_in_container: true }), frame(2, { item_placed_in_container: true })]],
-      [moments[1], [frame(4, { loose_material_or_spoon: true })]],
+      [moments[1], [frame(4, { loose_material_or_spoon: true }), frame(5, { loose_material_or_spoon: true })]],
     ]);
     const match = matchRequirement(addTea, moments, file);
-    assert.equal(match.status, "confirmed");
+    assert.equal(match.status, "likely");
     assert.equal(match.ranked[0].id, 2);
     assert.equal(match.ranked[0].cue, "loose_material_or_spoon");
     assert.equal(match.ranked[1].id, 1);
     assert.equal(match.ranked[1].level, "likely");
     assert.ok(match.ranked[0].score > match.ranked[1].score);
+  });
+
+  it("a single loose-material yes is only possible, never confirmed", () => {
+    const tag = makeTag(moments[1], [frame(4, { loose_material_or_spoon: true })]);
+    assert.equal(cueEvidence("loose_material_or_spoon", tag).level, "possible");
+    const match = matchRequirement(addTea, moments, fileWith([[moments[1], [frame(4, { loose_material_or_spoon: true })]]]));
+    assert.equal(match.status, "possible");
+    assert.notEqual(match.ranked[0].level, "confirmed");
   });
 
   it("a sentence that needs no literal shot is not matched at all", () => {
