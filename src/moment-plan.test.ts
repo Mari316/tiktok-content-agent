@@ -296,7 +296,7 @@ describe("repetition and source overlaps", () => {
     const m0 = moments.find((m) => m.id === overlap[0].evidence.momentId)!;
     const other = moments.find((m) => m.sourceVideo === m0.sourceVideo && m.id !== m0.id)!;
     overlap[1] = { ...overlap[1], sourceVideo: m0.sourceVideo, sourceStartSeconds: overlap[0].sourceStartSeconds + 0.3, evidence: { ...overlap[1].evidence, momentId: other.id } };
-    assert.throws(() => validateClips(overlap, 20, moments), /leaves moment|overlap/);
+    assert.throws(() => validateClips(overlap, 20, moments), /does not touch|overlap/);
 
     const twice = clone();
     twice[1] = { ...twice[1], sourceVideo: twice[0].sourceVideo, sourceStartSeconds: twice[0].sourceStartSeconds, evidence: { ...twice[1].evidence, momentId: twice[0].evidence.momentId } };
@@ -312,7 +312,7 @@ describe("repetition and source overlaps", () => {
 
     const outside = clone();
     outside[0].sourceStartSeconds += 5;
-    assert.throws(() => validateClips(outside, 20, moments), /leaves moment/);
+    assert.throws(() => validateClips(outside, 20, moments), /does not touch moment/);
 
     const unknown = clone();
     unknown[0].evidence.momentId = 999;
@@ -350,5 +350,62 @@ describe("deterministic and independent of names and input order", () => {
     assert.throws(() => buildMomentPlan(input({ narration: "   " })), /no sentences/);
     assert.throws(() => buildMomentPlan(input({ moments: [] })), /No usable moments/);
     assert.throws(() => buildMomentPlan(input({ moments: moments.map((m) => ({ ...m, usable: false })) })), /No usable moments/);
+  });
+});
+
+
+describe("exact sentence times", () => {
+  const countOf = (plan: ReturnType<typeof buildMomentPlan>, sentence: number) => plan.clips.filter((clip) => clip.evidence.sentenceIndex === sentence).length;
+  // The estimate gives these sentences 3.75, 6.25, 5, 5 s; these exact times are very different.
+  const spans = [
+    { start: 0, end: 9 },
+    { start: 9, end: 12 },
+    { start: 12, end: 14 },
+    { start: 14, end: 20 },
+  ];
+
+  it("assigns shots to the sentences by the exact times and says so", () => {
+    const exact = buildMomentPlan(input({ sentenceSpans: spans }));
+    const estimate = buildMomentPlan(input());
+    assert.equal(exact.timingSource, "voice-timings");
+    assert.equal(estimate.timingSource, "word-estimate");
+    assert.ok(countOf(exact, 0) > countOf(estimate, 0), "the 9 s first sentence gets more shots than the estimated 3.75 s");
+    for (const clip of exact.clips) {
+      let cursor = 0;
+      for (const other of exact.clips) {
+        if (other === clip) break;
+        cursor += other.outputDurationSeconds;
+      }
+      const mid = cursor + clip.outputDurationSeconds / 2;
+      const span = spans[clip.evidence.sentenceIndex];
+      assert.ok(mid >= span.start - 1e-9 && mid < span.end + 1e-9, "the shot's middle lies inside its sentence");
+    }
+    assert.deepEqual(exact.sentences.map((s) => [s.start, s.end]), spans.map((s) => [s.start, s.end]));
+  });
+
+  it("keeps duration, speed and one use per moment", () => {
+    const plan = buildMomentPlan(input({ sentenceSpans: spans }));
+    assert.ok(Math.abs(plan.clips.reduce((sum, clip) => sum + clip.outputDurationSeconds, 0) - 20) < 1e-6);
+    assert.ok(plan.clips.every((clip) => clip.playbackSpeed === 1));
+    assert.equal(new Set(plan.clips.map((clip) => clip.evidence.momentId)).size, plan.clips.length);
+  });
+
+  it("falls back to the estimate, with a warning, when the times do not fit", () => {
+    const wrongCount = buildMomentPlan(input({ sentenceSpans: spans.slice(0, 3) }));
+    const wrongEnd = buildMomentPlan(input({ sentenceSpans: spans.map((s, i) => (i === 3 ? { start: 14, end: 25 } : s)) }));
+    const backwards = buildMomentPlan(input({ sentenceSpans: [spans[1], spans[0], spans[2], spans[3]] }));
+    for (const plan of [wrongCount, wrongEnd, backwards]) {
+      assert.equal(plan.timingSource, "word-estimate");
+      assert.ok(plan.warnings.some((w) => /word-count estimate is used/.test(w)));
+      assert.deepEqual(plan.clips, buildMomentPlan(input()).clips);
+    }
+  });
+
+  it("matching is unchanged: only the timing moves shots between sentences", () => {
+    const moments = footage();
+    const best = moments[5];
+    const tags = tagsOf(moments, [[best.id, [frame(best.peakSeconds!, { liquid_pouring: true })]]]);
+    const plan = buildMomentPlan(input({ tags, sentenceSpans: spans }));
+    assert.equal(plan.clips.find((c) => c.evidence.momentId === best.id)?.evidence.level, "confirmed");
   });
 });

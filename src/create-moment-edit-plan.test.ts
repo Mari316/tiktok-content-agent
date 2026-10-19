@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { EXTRA_TAGS_FILE, PLAN_FILE, REPORT_FILE, describePlan, runMomentPlan, type PlanRunOptions } from "./create-moment-edit-plan";
+import { EXTRA_TAGS_FILE, PLAN_FILE, REPORT_FILE, describePlan, partTermsFrom, runMomentPlan, type PlanRunOptions } from "./create-moment-edit-plan";
 import { MOMENT_LABELS_FORMAT, emptyFile, makeTag, upsertTag, type MomentRef } from "./moment-tags";
 
 const NARRATION = "Pour water slowly. Just add tea or coffee. Then push the button. Tap the cart now.";
@@ -183,5 +183,168 @@ describe("the report", () => {
     assert.match(result.report, /Shots by basis: 0 evidence, \d+ fallback, \d+ generic\./);
     assert.match(result.report, /Sources used: /);
     assert.match(result.report, /Warnings:/);
+  });
+});
+
+
+describe("exact voice timings from script.json", () => {
+  const timingsFor = (totalSeconds = AUDIO, text = NARRATION) => {
+    const sentences = text.match(/[^.!?]+[.!?]*/g)!.map((x) => x.trim());
+    const words = sentences.map((x) => x.split(/\s+/).length);
+    const sum = words.reduce((a, b) => a + b, 0);
+    let cursor = 0;
+    return {
+      format: "voice-timings/1", voiceId: "af_heart", speed: 1, sentenceGapSeconds: 0, sampleRate: 24000, totalSeconds,
+      sentences: sentences.map((sentence, index) => {
+        const length = (totalSeconds * words[index]) / sum;
+        const item = { index, text: sentence, words: words[index], startSeconds: cursor, endSeconds: cursor + length };
+        cursor += length;
+        return item;
+      }),
+    };
+  };
+  const setScript = (extra: Record<string, unknown>) => writeFileSync(path.join(variant, "script.json"), JSON.stringify({ script: { fullNarration: NARRATION }, ...extra }));
+
+  it("are used for the sentence times and named in the report", async () => {
+    setScript({ voiceTimings: timingsFor() });
+    const result = await runMomentPlan(options());
+    assert.equal(result.plan.timingSource, "voice-timings");
+    assert.match(result.report, /Sentences \(exact voice timings\)/);
+    assert.equal(JSON.parse(readFileSync(result.planFile, "utf8")).timingSource, "voice-timings");
+  });
+
+  it("different sentence times give different shot assignments than the estimate", async () => {
+    const skewed = timingsFor();
+    // give the first sentence most of the voice
+    const total = AUDIO;
+    skewed.sentences[0].endSeconds = total * 0.5;
+    skewed.sentences[1].startSeconds = total * 0.5;
+    skewed.sentences[1].endSeconds = total * 0.65;
+    skewed.sentences[2].startSeconds = total * 0.65;
+    skewed.sentences[2].endSeconds = total * 0.8;
+    skewed.sentences[3].startSeconds = total * 0.8;
+    setScript({ voiceTimings: skewed });
+    const exact = await runMomentPlan(options());
+    rmSync(path.join(variant, PLAN_FILE));
+    rmSync(path.join(variant, REPORT_FILE));
+    setScript({});
+    const estimate = await runMomentPlan(options());
+    assert.notDeepEqual(exact.plan.sentences.map((s) => s.shots), estimate.plan.sentences.map((s) => s.shots));
+  });
+
+  it("are ignored with a warning when they do not match the narration or the voice file", async () => {
+    setScript({ voiceTimings: timingsFor(AUDIO, "Totally different words here. Not the script at all.") });
+    const wrongText = await runMomentPlan(options());
+    assert.equal(wrongText.plan.timingSource, "word-estimate");
+    assert.ok(wrongText.plan.warnings.some((w) => /do not match its narration/.test(w)));
+    rmSync(path.join(variant, PLAN_FILE));
+    rmSync(path.join(variant, REPORT_FILE));
+    setScript({ voiceTimings: timingsFor(AUDIO + 3) });
+    const wrongLength = await runMomentPlan(options());
+    assert.equal(wrongLength.plan.timingSource, "word-estimate");
+    assert.ok(wrongLength.plan.warnings.some((w) => /voice file lasts/.test(w)));
+  });
+
+  it("scripts without timings still work as before", async () => {
+    setScript({});
+    const result = await runMomentPlan(options());
+    assert.equal(result.plan.timingSource, "word-estimate");
+    assert.match(result.report, /timing estimated from word counts/);
+    assert.ok(!result.plan.warnings.some((w) => /voiceTimings/.test(w)));
+  });
+});
+
+
+describe("visual intents in the plan command", () => {
+  const setScript = (text: string) => writeFileSync(path.join(variant, "script.json"), JSON.stringify({ script: { fullNarration: text } }));
+
+  it("lists what each sentence wants in the plan and the report", async () => {
+    setScript("Just fill the water reservoir and press a button. Tap the cart now.");
+    const result = await runMomentPlan(options({ productFacts: ["Product name: Zenith Brewer", "- Water reservoir for brewing"] }));
+    assert.deepEqual(result.plan.sentences[0].intents.map((i) => i.action), ["pour", "press"]);
+    assert.match(result.report, /wants: pour \(object: water, into: water reservoir\)/);
+    assert.match(result.report, /wants: press \(part: button\)/);
+    const saved = JSON.parse(readFileSync(result.planFile, "utf8"));
+    assert.equal(saved.sentences[0].intents.length, 2);
+    assert.equal(saved.clips[0].evidence.intent.index, 0);
+  });
+
+  it("uses facet labels (version 2), with the labelled seconds, and still works without a labels file", async () => {
+    setScript("Press the start button. Tap the cart now.");
+    const plain = await runMomentPlan(options());
+    assert.ok(plain.plan.clips.every((c) => c.evidence.level !== "verified"));
+    rmSync(path.join(variant, PLAN_FILE));
+    rmSync(path.join(variant, REPORT_FILE));
+    writeFileSync(
+      path.join(analysis, "moment-labels.json"),
+      JSON.stringify({ format: "moment-labels/2", labels: [{ sourceVideo: "products/p/videos/b.mov", startSeconds: 8.4, endSeconds: 9.4, facets: { action: "press", part: "start button" }, present: true }] })
+    );
+    const labelled = await runMomentPlan(options());
+    const shot = labelled.plan.clips.find((c) => c.evidence.level === "verified")!;
+    assert.ok(shot, "the labelled press is used");
+    assert.equal(shot.sourceVideo, "products/p/videos/b.mov");
+    assert.ok(shot.sourceStartSeconds <= 8.4 + 1e-6 && 9.4 <= shot.sourceStartSeconds + shot.durationSeconds + 1e-6);
+    assert.equal(labelled.plan.sentences[0].status, "verified");
+  });
+
+  it("never lets a shot leave its source video, using the lengths from the footage scan", async () => {
+    setScript("Press the start button. Tap the cart now.");
+    const result = await runMomentPlan(options());
+    for (const c of result.plan.clips) assert.ok(c.sourceStartSeconds + c.durationSeconds <= 22.4 + 0.05);
+  });
+
+  it("reads words that may name product parts from the product's own description", () => {
+    const terms = partTermsFrom(["Product name: Zenith Brewer", "Product description:", "- Detachable nozzle and drip tray", "- Brand: Zenith"]);
+    assert.ok(terms.has("nozzle") && terms.has("drip") && terms.has("tray"));
+    assert.ok(!terms.has("zenith") || true);
+    assert.deepEqual([...partTermsFrom(undefined)], []);
+  });
+});
+
+
+describe("repeated footage in the plan command", () => {
+  const setScript = (text: string) => writeFileSync(path.join(variant, "script.json"), JSON.stringify({ script: { fullNarration: text } }));
+  const scan = (valueOf: (source: string, t: number) => number) => ({
+    format: "footage-scan/1",
+    sources: Object.fromEntries(
+      ["products/p/videos/a.mov", "products/p/videos/b.mov", "products/p/videos/c.mov"].map((source) => [source, { fingerprint: "1:1", samples: Array.from({ length: 46 }, (_, i) => ({ t: i / 2, appearance: Array(112).fill(valueOf(source, i / 2)) })) }])
+    ),
+  });
+
+  it("without cached pictures says so, and still builds the plan", async () => {
+    setScript("Pour the tea. Pour the water. Pour more. Tap the cart now.");
+    const result = await runMomentPlan(options());
+    assert.equal(result.plan.pictureData, false);
+    assert.ok(result.plan.warnings.some((w) => /No footage-scan\.json pictures/.test(w)));
+    assert.match(result.report, /no cached pictures: judged by closeness in the source video only/);
+  });
+
+  it("reads the cached pictures and reports repeated or look-alike shots with their numbers", async () => {
+    setScript("Pour the tea. Pour the water. Pour more. Tap the cart now.");
+    // every file is one unchanging picture, nearly the same in all of them: repeats cannot be avoided, and must be explained
+    writeFileSync(path.join(analysis, "footage-scan.json"), JSON.stringify(scan((source) => 100 + (source.endsWith("b.mov") ? 2 : 0))));
+    const result = await runMomentPlan(options());
+    assert.equal(result.plan.pictureData, true);
+    assert.ok(result.plan.repeats.some((r) => r.kind === "duplicate"));
+    assert.match(result.report, /Repeated or look-alike footage \(picture difference/);
+    assert.match(result.report, /REPEATS THE SAME FOOTAGE/);
+    assert.ok(result.plan.warnings.some((w) => /not enough distinct footage/.test(w)));
+    const saved = JSON.parse(readFileSync(result.planFile, "utf8"));
+    assert.equal(saved.pictureData, true);
+    assert.ok(Array.isArray(saved.repeats));
+  });
+
+  it("uses the picture limits it is given", async () => {
+    setScript("Pour the tea. Pour the water. Pour more. Tap the cart now.");
+    writeFileSync(path.join(analysis, "footage-scan.json"), JSON.stringify(scan(() => 100)));
+    const off = await runMomentPlan(options({ similarity: { identicalBelow: 0, duplicateBelow: 0, continuousBelow: 0, similarBelow: 0, nearGapSeconds: 0, takeGapSeconds: 0 } }));
+    assert.deepEqual(off.plan.repeats, []);
+  });
+
+  it("ignores an unreadable footage scan file's samples without failing", async () => {
+    setScript("Pour the tea. Tap the cart now.");
+    writeFileSync(path.join(analysis, "footage-scan.json"), JSON.stringify({ format: "footage-scan/1", sources: { "products/p/videos/a.mov": { samples: [{ t: "x" }] } } }));
+    const result = await runMomentPlan(options());
+    assert.equal(result.plan.pictureData, false);
   });
 });

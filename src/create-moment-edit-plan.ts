@@ -21,7 +21,12 @@ import {
   type MomentPlan,
   type QualityClip,
 } from "./moment-plan";
-import { parseLabelsFile, parseTagsFile, type HumanLabel, type MomentRef, type MomentTagsFile } from "./moment-tags";
+import { parseTagsFile, type HumanLabel, type MomentRef, type MomentTagsFile } from "./moment-tags";
+import { applyFootageLabels, parseFootageLabels, statFingerprints } from "./footage-labels";
+import { splitScript } from "./visual-requirements";
+import type { AppearanceData, SimilarityConfig } from "./shot-similarity";
+import { isStaleChecks, parseChecksFile, type IntentChecksFile } from "./intent-checks";
+import { mapTimingsToSentences, timingsForNarration, type SentenceSpan } from "./voice-timings";
 
 export const PLAN_FILE = "smart-edit-plan.json";
 export const REPORT_FILE = "moment-plan-report.txt";
@@ -40,6 +45,12 @@ export type PlanRunOptions = {
   extraTagsFile?: string;
   limits: { minDuration: number; maxDuration: number };
   audioDuration?: (file: string) => Promise<number>;
+  // Where a source video from moments.json lives, to check human labels' fingerprints (optional).
+  resolveSource?: (source: string) => string;
+  // The product's own description lines (config.product.features): words in them can name product parts.
+  productFacts?: string[];
+  // Limits for "identical" and "looks alike" footage (config.editing.similarity); defaults are conservative.
+  similarity?: Partial<Record<keyof SimilarityConfig, unknown>>;
   log?: (line: string) => void;
 };
 
@@ -96,9 +107,9 @@ async function writeTextAtomic(file: string, text: string): Promise<void> {
   }
 }
 
-type LoadedMoments = { moments: MomentRef[]; sourceDurations: Map<string, number> };
+export type LoadedMoments = { moments: MomentRef[]; sourceDurations: Map<string, number> };
 
-function parseMoments(raw: unknown, file: string): LoadedMoments {
+export function parseMoments(raw: unknown, file: string): LoadedMoments {
   const data = raw as { format?: string; moments?: unknown; sources?: unknown } | undefined;
   if (!data || data.format !== MOMENTS_FORMAT || !Array.isArray(data.moments)) throw new Error(`${file} is not a ${MOMENTS_FORMAT} file.`);
   const moments: MomentRef[] = [];
@@ -132,13 +143,17 @@ function parseMoments(raw: unknown, file: string): LoadedMoments {
 
 export function describePlan(plan: MomentPlan, audioDuration: number): string {
   const lines: string[] = [`Moment edit plan: ${plan.clips.length} shots, ${audioDuration.toFixed(2)} s, playback speed 1.0`, ""];
-  lines.push("Sentences (timing estimated from word counts):");
+  lines.push(plan.timingSource === "voice-timings" ? "Sentences (exact voice timings):" : "Sentences (timing estimated from word counts):");
   for (const sentence of plan.sentences) {
     lines.push(
       `  ${sentence.sentenceIndex + 1}. [${sentence.start.toFixed(1)}-${sentence.end.toFixed(1)} s] ${sentence.kind}, evidence ${sentence.status}, ` +
         `${sentence.shots} shot(s), ${sentence.evidenceShots} with evidence${sentence.needsHumanLabel ? ", needs a human label" : ""}`
     );
     lines.push(`     "${sentence.sentence}"`);
+    for (const intent of sentence.intents) {
+      const facets = [intent.object ? `object: ${intent.object}` : "", intent.target ? `into: ${intent.target}` : "", intent.part ? `part: ${intent.part}${intent.detail ? ` (${intent.detail})` : ""}` : ""].filter(Boolean).join(", ");
+      lines.push(`     wants: ${intent.action}${facets ? ` (${facets})` : ""}`);
+    }
   }
   lines.push("", "Shots:");
   let cursor = 0;
@@ -150,6 +165,14 @@ export function describePlan(plan: MomentPlan, audioDuration: number): string {
     lines.push(`      ${clip.action}`);
     cursor += clip.outputDurationSeconds;
   });
+  lines.push("", plan.pictureData ? "Repeated or look-alike footage (picture difference: 0 identical, larger = more different):" : "Repeated footage (no cached pictures: judged by closeness in the source video only):");
+  if (plan.repeats.length === 0) lines.push("  none");
+  for (const pair of plan.repeats) {
+    lines.push(
+      `  shots ${pair.a} and ${pair.b}: ${pair.kind === "duplicate" ? "REPEATS THE SAME FOOTAGE" : "look alike"}${pair.consecutive ? " (consecutive)" : ""}` +
+        `, ${pair.sameFile ? `same file, ${pair.gap?.toFixed(2)} s apart` : "different files"}${pair.distance !== undefined ? `, picture difference ${pair.distance}` : ""}`
+    );
+  }
   const bases = ["evidence", "fallback", "generic"].map((basis) => `${plan.clips.filter((clip) => clip.evidence.basis === basis).length} ${basis}`);
   lines.push("", `Shots by basis: ${bases.join(", ")}.`);
   const sources = new Map<string, number>();
@@ -159,6 +182,17 @@ export function describePlan(plan: MomentPlan, audioDuration: number): string {
   return lines.join("\n");
 }
 
+// Words of the product description that may name a part of the product (a part the generic lexicon lacks).
+export function partTermsFrom(facts: string[] | undefined): Set<string> {
+  const stop = new Set(["with", "that", "this", "from", "your", "designed", "makes", "uses", "brand", "product", "type", "verified", "specifications", "description", "name", "benefits", "full", "multiple", "servings", "home"]);
+  const terms = new Set<string>();
+  for (const line of facts ?? []) {
+    if (/^\s*(?:product name|product description)\s*:/i.test(line)) continue;
+    for (const word of line.toLowerCase().match(/[a-z]{4,}/g) ?? []) if (!stop.has(word)) terms.add(word);
+  }
+  return terms;
+}
+
 export async function runMomentPlan(options: PlanRunOptions): Promise<PlanRunResult> {
   const log = options.log ?? (() => undefined);
   const reportFile = path.join(path.dirname(options.planFile), REPORT_FILE);
@@ -166,7 +200,9 @@ export async function runMomentPlan(options: PlanRunOptions): Promise<PlanRunRes
     if (await exists(file)) throw new Error(`Refusing to overwrite ${file}: choose a new VARIANT.`);
   }
 
-  const scriptRaw = (await readJson(options.scriptFile)) as { script?: { fullNarration?: unknown } } | undefined;
+  const scriptRaw = (await readJson(options.scriptFile)) as
+    | { script?: { fullNarration?: unknown; ttsNarration?: unknown }; voiceTimings?: unknown }
+    | undefined;
   if (!scriptRaw) throw new Error(`Script not found: ${options.scriptFile}. Copy the product's script.json and voice.wav into the variant folder first.`);
   const narration = scriptRaw.script?.fullNarration;
   if (typeof narration !== "string" || !narration.trim()) throw new Error("Missing script.fullNarration");
@@ -179,6 +215,21 @@ export async function runMomentPlan(options: PlanRunOptions): Promise<PlanRunRes
   const { moments, sourceDurations } = parseMoments(rawMoments, momentsFile);
 
   const warnings: string[] = [];
+
+  // Exact times of the spoken sentences, when the script carries them and they fit this voice file.
+  let sentenceSpans: SentenceSpan[] | undefined;
+  if (scriptRaw.voiceTimings !== undefined) {
+    const spoken = typeof scriptRaw.script?.ttsNarration === "string" && scriptRaw.script.ttsNarration.trim() ? scriptRaw.script.ttsNarration : narration;
+    const timings = timingsForNarration(scriptRaw.voiceTimings, spoken);
+    if (!timings) warnings.push("script.json has voiceTimings that do not match its narration; the word-count estimate is used.");
+    else if (Math.abs(timings.totalSeconds - audioDuration) > 0.05) {
+      warnings.push(`voiceTimings last ${timings.totalSeconds.toFixed(3)} s but the voice file lasts ${audioDuration.toFixed(3)} s; the word-count estimate is used.`);
+    } else {
+      sentenceSpans = mapTimingsToSentences(timings, splitScript(narration));
+      if (!sentenceSpans) warnings.push("voiceTimings could not be matched to the script's sentences; the word-count estimate is used.");
+    }
+  }
+
   let tags: MomentTagsFile | undefined;
   const rawTags = await readJson(path.join(options.analysisDirectory, "moment-tags.json"));
   if (rawTags !== undefined) {
@@ -201,12 +252,40 @@ export async function runMomentPlan(options: PlanRunOptions): Promise<PlanRunRes
     }
   }
   let labels: HumanLabel[] = [];
+  let labelFacts: ReturnType<typeof applyFootageLabels>["facts"] = [];
   const rawLabels = await readJson(path.join(options.analysisDirectory, "moment-labels.json"));
   if (rawLabels !== undefined) {
-    const parsed = parseLabelsFile(rawLabels);
-    labels = parsed.labels;
+    const parsed = parseFootageLabels(rawLabels);
     warnings.push(...parsed.problems);
+    const fingerprints = options.resolveSource ? await statFingerprints([...new Set(moments.map((moment) => moment.sourceVideo))], options.resolveSource) : {};
+    const applied = applyFootageLabels(parsed.labels, moments, fingerprints);
+    labels = applied.humanLabels;
+    labelFacts = applied.facts;
+    warnings.push(...applied.warnings);
   }
+  // Cached answers of the two generic Vision checks. Optional: without them the plan is the same as before.
+  let checks: IntentChecksFile | undefined;
+  const rawChecks = await readJson(path.join(options.analysisDirectory, "intent-checks.json"));
+  if (rawChecks !== undefined) {
+    const parsed = parseChecksFile(rawChecks);
+    if (parsed.status === "ok") {
+      checks = parsed.file;
+      warnings.push(...parsed.problems);
+    } else warnings.push(`intent-checks.json ignored: ${parsed.reason}`);
+  }
+  void isStaleChecks;
+  // Cached pictures of the footage, to keep shots from repeating each other. Optional: without them only closeness in time counts.
+  let appearance: AppearanceData | undefined;
+  const rawScan = (await readJson(path.join(options.analysisDirectory, "footage-scan.json"))) as { sources?: Record<string, { samples?: Array<{ t: number; appearance: number[] }> }> } | undefined;
+  if (rawScan?.sources && typeof rawScan.sources === "object") {
+    appearance = {};
+    for (const [source, entry] of Object.entries(rawScan.sources)) {
+      const samples = (entry?.samples ?? []).filter((sample) => Number.isFinite(sample?.t) && Array.isArray(sample?.appearance));
+      if (samples.length > 0) appearance[source] = samples.map((sample) => ({ t: sample.t, appearance: sample.appearance }));
+    }
+    if (Object.keys(appearance).length === 0) appearance = undefined;
+  }
+  if (!appearance) warnings.push("No footage-scan.json pictures: repeated footage can only be judged by closeness in the source video, not by how it looks.");
   const rawQuality = await readJson(path.join(options.analysisDirectory, options.productId, "actions-analysis.json"));
   const analyzedClips: QualityClip[] = Array.isArray(rawQuality)
     ? (rawQuality as QualityClip[]).filter((clip) => typeof clip?.sourceVideo === "string" && Number.isFinite(clip.startSeconds) && Number.isFinite(clip.durationSeconds))
@@ -220,6 +299,13 @@ export async function runMomentPlan(options: PlanRunOptions): Promise<PlanRunRes
     tags,
     labels,
     analyzedClips,
+    labelFacts,
+    checks,
+    appearance,
+    similarity: options.similarity,
+    partTerms: partTermsFrom(options.productFacts),
+    sourceDurations: Object.fromEntries(sourceDurations),
+    sentenceSpans,
     limits: options.limits,
   });
   plan.warnings.unshift(...warnings);
@@ -231,6 +317,9 @@ export async function runMomentPlan(options: PlanRunOptions): Promise<PlanRunRes
     audioFile: options.voiceFileInPlan,
     totalDurationSeconds: audioDuration,
     generatedBy: "create-moment-edit-plan",
+    timingSource: plan.timingSource,
+    pictureData: plan.pictureData,
+    repeats: plan.repeats,
     clips: plan.clips,
     sentences: plan.sentences,
     warnings: plan.warnings,
@@ -254,6 +343,9 @@ async function main() {
     scriptFile: resolveProjectPath(config.media.scriptFile),
     voiceFile: resolveProjectPath(config.media.voiceFile),
     voiceFileInPlan: config.media.voiceFile,
+    resolveSource: resolveProjectPath,
+    productFacts: config.product.features,
+    similarity: config.editing.similarity,
     planFile,
     extraTagsFile: path.join(path.dirname(planFile), EXTRA_TAGS_FILE),
     limits: { minDuration: config.editing.clipDurationSeconds.min, maxDuration: config.editing.clipDurationSeconds.max },
