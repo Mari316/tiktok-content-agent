@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  NEW_TASK_LINES,
   baseUserPrompt,
   lengthPlan,
   productClaimSources,
   relaxRange,
+  rewriteTaskLines,
 } from "./script-prompts.js";
 
 type GoldenCase = {
@@ -53,5 +55,41 @@ describe("productClaimSources", () => {
     ]);
     assert.deepEqual(result.factualDetails, ["- Memory foam filling"]);
     assert.deepEqual(result.manufacturerBenefits, ["- Pressure-relieving support"]);
+  });
+});
+
+describe("rewrite prompt", () => {
+  const source = {
+    hook: "Watch how this pillow fits.",
+    body: "The foam keeps its shape.",
+    cta: "Tap the cart.",
+  };
+  const features = ["Verified product specifications:", "- Memory foam filling"];
+  const range = { min: 63, max: 65, midpoint: 64 };
+  const rewrite = baseUserPrompt("Pillow", features, 25, range, rewriteTaskLines(source));
+  const original = baseUserPrompt("Pillow", features, 25, range);
+
+  it("defaults to the unchanged new-mode task lines", () => {
+    assert.equal(original, baseUserPrompt("Pillow", features, 25, range, NEW_TASK_LINES));
+    assert.ok(original.includes("Build a friendly product-demo script"));
+  });
+
+  it("contains the original script and a no-new-facts rule, not the new-mode task", () => {
+    for (const text of [source.hook, source.body, source.cta]) assert.ok(rewrite.includes(text));
+    assert.ok(rewrite.includes("different words"));
+    assert.ok(rewrite.includes("Do not add any fact"));
+    assert.ok(!rewrite.includes("Build a friendly product-demo script"));
+  });
+
+  it("keeps facts, length plan, schema and the medical-claims safety lines", () => {
+    for (const line of [
+      "- Memory foam filling",
+      "Never imply relief from pain",
+      "Do not use medical outcomes as hooks",
+      "LENGTH PLAN",
+      "JSON schema:",
+    ]) {
+      assert.ok(rewrite.includes(line), line);
+    }
   });
 });

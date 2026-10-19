@@ -320,3 +320,19 @@ export function voiceDurationRevisionInstructions(
   ].join("\n");
 }
 
+// Share of the text's word n-grams that also occur in the source (0-1).
+// Used only to warn when a rewrite is too close to the original.
+export function ngramOverlap(text: string, source: string, n = 3): number {
+  const grams = (value: string): Set<string> => {
+    const words = spokenWords(value);
+    const result = new Set<string>();
+    for (let i = 0; i + n <= words.length; i++) result.add(words.slice(i, i + n).join(" "));
+    return result;
+  };
+  const own = grams(text);
+  if (own.size === 0) return 0;
+  const other = grams(source);
+  let common = 0;
+  for (const gram of own) if (other.has(gram)) common++;
+  return common / own.size;
+}

@@ -61,7 +61,30 @@ export function lengthPlan(midpoint: number): string[] {
   ];
 }
 
-export function baseUserPrompt(product: string, features: string[], duration: number, range: WordRange): string {
+// Task lines of the default (mode new) prompt. Other modes pass their own lines.
+export const NEW_TASK_LINES: string[] = [
+  "Build a friendly product-demo script using 3-5 DISTINCT real features. Focus on what the viewer sees, materials, shape, setup, care and use.",
+  "Safe hook examples of STRUCTURE only: Here is one detail I like about this design; Watch how this works; Here is what makes this different. Never copy these words exactly.",
+  "Use a simple shop CTA. Do not invent personal experiences or medical problems.",
+];
+
+// Mode rewrite: same product, same meaning, different words.
+export function rewriteTaskLines(source: { hook: string; body: string; cta: string }): string[] {
+  return [
+    "REWRITE TASK: Below is an existing script for this product. Write a new version that says the same things in different words.",
+    "Keep the same product facts, selling points and meaning. Use different sentence structure and wording, a different hook sentence and a different closing line.",
+    "Do not add any fact, feature, benefit, price, discount, claim or personal experience that the original script does not already contain. Keep a simple shop CTA.",
+    "ORIGINAL SCRIPT (preserve the meaning, do NOT copy its wording):",
+    `Hook: ${source.hook}`,
+    `Body: ${source.body}`,
+    `CTA: ${source.cta}`,
+  ];
+}
+
+export function baseUserPrompt(
+  product: string, features: string[], duration: number, range: WordRange,
+  taskLines: string[] = NEW_TASK_LINES
+): string {
   const { factualDetails } = productClaimSources(features);
   const relaxed = relaxRange(range);
   return [
@@ -69,9 +92,7 @@ export function baseUserPrompt(product: string, features: string[], duration: nu
     "PRODUCT FACTS (for non-medical product descriptions):",
     ...factualDetails.map(x => `- ${x}`), "",
     // Manufacturer-reported benefit claims are deliberately NOT given to the writer.
-    "Build a friendly product-demo script using 3-5 DISTINCT real features. Focus on what the viewer sees, materials, shape, setup, care and use.",
-    "Safe hook examples of STRUCTURE only: Here is one detail I like about this design; Watch how this works; Here is what makes this different. Never copy these words exactly.",
-    "Use a simple shop CTA. Do not invent personal experiences or medical problems.",
+    ...taskLines,
     "Never imply relief from pain, illness, symptoms, better sleep, corrected posture/alignment, pressure on nerves, circulation, or recovery, even if the manufacturer states them.",
     "Do not use medical outcomes as hooks or questions.",
     "Never convert an unverified outcome or manufacturer health claim into a promise, question, testimonial, or caption.",

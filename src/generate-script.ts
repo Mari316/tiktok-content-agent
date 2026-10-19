@@ -6,11 +6,12 @@ import { loadConfig, resolveProjectPath } from "./config.js";
 import {
   WORDS_PER_MINUTE_MAX, WORDS_PER_MINUTE_MIN,
   parseAndValidateScript, revisionInstructions, wordRange,
+  countWords, ngramOverlap,
   voiceDurationRevisionInstructions,
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
 } from "./script-validation.js";
-import { baseUserPrompt, productClaimSources, relaxRange } from "./script-prompts.js";
+import { baseUserPrompt, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -30,6 +31,12 @@ const FALLBACK_WORD_TOLERANCE = 14;
 // Measured at Kokoro speed 0.9: ~69 words ~ 26.4s (about 2.6 words/second).
 // For a 23-26s window the midpoint (24.5s) is ~64 words.
 const INITIAL_WORD_TARGET = 64;
+
+// Rewrite mode: start from the original script's word count when it is plausible,
+// and only warn (never reject) when the rewrite copies most of the original wording.
+const REWRITE_TARGET_MIN = 40;
+const REWRITE_TARGET_MAX = 90;
+const REWRITE_SIMILARITY_WARNING = 0.6;
 
 const MAX_VOICE_ATTEMPTS = 5;
 const MAX_CLAIM_FAILURES = 3;
@@ -64,6 +71,18 @@ type ScriptFile = {
     ttsNarration?: string;
   };
   actualVoiceDurationSeconds?: number;
+  // Only written for variants (rewrite / new-angle).
+  mode?: string;
+  sourceScript?: string;
+  similarityToSource?: number;
+};
+
+// Extra setup for a non-default script mode (see SCRIPT_MODE).
+type ModeSetup = {
+  taskLines: string[];
+  initialWordTarget?: number;
+  sourceText: string;
+  meta: { mode: string; sourceScript: string };
 };
 
 type GeneratedScript = { script: ModelScript; wordCount: number; attempts: number };
@@ -324,11 +343,11 @@ function validateProductClaims(script: ModelScript): string[] {
 // ---------------------------------------------------------------------------
 async function generateValidScript(
   product: string, features: string[], duration: number, range: WordRange,
-  extraRevision?: string, previousScript?: ModelScript
+  extraRevision?: string, previousScript?: ModelScript, taskLines?: string[]
 ): Promise<GeneratedScript> {
   const examples = await readFile(path.resolve("prompts", "tiktok-examples.txt"), "utf8");
   const initialPrompt = [
-    baseUserPrompt(product, features, duration, range), "",
+    baseUserPrompt(product, features, duration, range, taskLines), "",
     "STYLE EXAMPLES: Use only their conversational pacing and structure, NEVER their facts, health promises or length.",
     "Do not copy lines or claims from examples.", examples,
     ...(extraRevision
@@ -412,7 +431,8 @@ async function generateValidScript(
 
 async function makeScriptFile(
   options: CliOptions, range: WordRange, script: ModelScript,
-  wordCount: number, attempts: number, actualDuration?: number
+  wordCount: number, attempts: number, actualDuration?: number,
+  extra: Partial<ScriptFile> = {}
 ): Promise<ScriptFile> {
   const ttsNarration = await prepareTtsNarration(script.fullNarration);
   return {
@@ -435,7 +455,8 @@ async function makeScriptFile(
       fullNarration: script.fullNarration,
       ttsNarration
     },
-    ...(actualDuration === undefined ? {} : { actualVoiceDurationSeconds: actualDuration })
+    ...(actualDuration === undefined ? {} : { actualVoiceDurationSeconds: actualDuration }),
+    ...extra
   };
 }
 
@@ -456,7 +477,8 @@ async function automaticProductMode(
   options: CliOptions,
   voiceOutput: string,
   voiceId: string,
-  voiceSpeed: number
+  voiceSpeed: number,
+  modeSetup?: ModeSetup
 ): Promise<void> {
   const outputPath = path.resolve(options.output!);
   const voicePath = path.resolve(voiceOutput);
@@ -467,12 +489,13 @@ async function automaticProductMode(
 
   // Midpoint of the accepted voice window (e.g. 24.5s for 23-26s).
   const targetSeconds = (MIN_VOICE_DURATION_SECONDS + MAX_VOICE_DURATION_SECONDS) / 2;
+  const initialTarget = modeSetup?.initialWordTarget ?? INITIAL_WORD_TARGET;
   let range: WordRange = {
-    min: Math.max(1, INITIAL_WORD_TARGET - 1),
-    max: INITIAL_WORD_TARGET + 1,
-    midpoint: INITIAL_WORD_TARGET
+    min: Math.max(1, initialTarget - 1),
+    max: initialTarget + 1,
+    midpoint: initialTarget
   };
-  console.log(`Kokoro calibrated word target: ${INITIAL_WORD_TARGET} words (voice speed ${voiceSpeed})`);
+  console.log(`Kokoro calibrated word target: ${initialTarget} words (voice speed ${voiceSpeed})`);
 
   let revision: string | undefined;
   let previous: ModelScript | undefined;
@@ -482,10 +505,19 @@ async function automaticProductMode(
     for (let round = 1; round <= MAX_VOICE_ATTEMPTS; round++) {
       console.log(`\nVoice duration attempt ${round}/${MAX_VOICE_ATTEMPTS}; target ${MIN_VOICE_DURATION_SECONDS}-${MAX_VOICE_DURATION_SECONDS}s`);
 
-      const result = await generateValidScript(options.product, options.features, options.duration, range, revision, previous);
+      const result = await generateValidScript(options.product, options.features, options.duration, range, revision, previous, modeSetup?.taskLines);
       totalAttempts += result.attempts;
 
-      const candidate = await makeScriptFile(options, range, result.script, result.wordCount, totalAttempts);
+      let extra: Partial<ScriptFile> = {};
+      if (modeSetup) {
+        const similarity = ngramOverlap(result.script.fullNarration, modeSetup.sourceText);
+        extra = { ...modeSetup.meta, similarityToSource: Number(similarity.toFixed(3)) };
+        if (similarity > REWRITE_SIMILARITY_WARNING) {
+          console.warn(`Warning: ${Math.round(similarity * 100)}% of the 3-word phrases are copied from the original script; the rewrite is very close.`);
+        }
+      }
+
+      const candidate = await makeScriptFile(options, range, result.script, result.wordCount, totalAttempts, undefined, extra);
       await writeFile(temporaryScript, `${JSON.stringify(candidate, null, 2)}\n`, "utf8");
 
       await execFileAsync(
@@ -537,6 +569,29 @@ async function automaticProductMode(
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
+// Reads the main script and prepares the rewrite prompt. Fails before any Ollama call.
+async function rewriteSetup(sourcePath: string): Promise<ModeSetup> {
+  let parsed: ScriptFile;
+  try {
+    parsed = JSON.parse(await readFile(sourcePath, "utf8")) as ScriptFile;
+  } catch {
+    throw new Error(`SCRIPT_MODE=rewrite needs an existing script to rewrite, but it could not be read: ${sourcePath}`);
+  }
+  const { hook, body, cta, fullNarration } = parsed.script ?? ({} as Partial<ScriptFile["script"]>);
+  if (!hook || !body || !cta || !fullNarration)
+    throw new Error(`Source script has no hook/body/cta: ${sourcePath}`);
+
+  const sourceWords = typeof parsed.wordCount === "number" ? parsed.wordCount : countWords(fullNarration);
+  const inRange = sourceWords >= REWRITE_TARGET_MIN && sourceWords <= REWRITE_TARGET_MAX;
+  console.log(`Rewrite source: ${sourcePath} (${sourceWords} words)`);
+  return {
+    taskLines: rewriteTaskLines({ hook, body, cta }),
+    initialWordTarget: inRange ? sourceWords : undefined,
+    sourceText: fullNarration,
+    meta: { mode: "rewrite", sourceScript: path.relative(process.cwd(), sourcePath) }
+  };
+}
+
 async function main(): Promise<void> {
   const productId = process.env.PRODUCT_ID?.trim();
   if (productId) {
@@ -548,11 +603,23 @@ async function main(): Promise<void> {
       output: resolveProjectPath(config.media.scriptFile)
     };
     console.log(`Selected product: ${options.product}`);
+
+    // A variant is a new folder; never overwrite an earlier variant.
+    if (config.run.variant && (await fileExists(options.output!)))
+      throw new Error(`Variant "${config.run.variant}" already has a script: ${options.output}\nChoose a new VARIANT name.`);
+
+    let modeSetup: ModeSetup | undefined;
+    if (config.run.scriptMode === "new-angle")
+      throw new Error("SCRIPT_MODE=new-angle is not implemented yet.");
+    if (config.run.scriptMode === "rewrite")
+      modeSetup = await rewriteSetup(resolveProjectPath(path.join(config.paths.outputDirectory, "script.json")));
+
     await automaticProductMode(
       options,
       resolveProjectPath(config.media.voiceFile),
       config.voice.voiceId,
-      config.voice.speed
+      config.voice.speed,
+      modeSetup
     );
     return;
   }

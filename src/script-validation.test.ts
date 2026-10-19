@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildFullNarration,
   countWords,
+  ngramOverlap,
   parseAndValidateScript,
   revisionInstructions,
   spokenTextMatches,
@@ -270,5 +271,25 @@ describe("parseAndValidateScript", () => {
       assert.ok(result.wordCount >= range.min && result.wordCount <= range.max);
       assert.equal(result.script.hashtags.length, 5);
     }
+  });
+});
+
+describe("ngramOverlap", () => {
+  it("is 1 for identical text and 0 for unrelated text", () => {
+    const text = "the heart shaped design molds to your body";
+    assert.equal(ngramOverlap(text, text), 1);
+    assert.equal(ngramOverlap(text, "completely different words appear in this sentence"), 0);
+  });
+
+  it("ignores punctuation and case and measures only shared phrases", () => {
+    const value = ngramOverlap(
+      "Memory foam keeps its shape, all night long.",
+      "The memory foam keeps its shape and stays comfy.",
+    );
+    assert.ok(value > 0.3 && value < 0.8, String(value));
+  });
+
+  it("is 0 for text shorter than one n-gram", () => {
+    assert.equal(ngramOverlap("two words", "two words here"), 0);
   });
 });
