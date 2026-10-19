@@ -81,6 +81,28 @@ function selectedProduct(): string | undefined {
   return product;
 }
 
+// Sections of product.txt that are instructions for the writer, not product facts.
+// Deliberately narrow: a plain "Requirements:" can be a real specification.
+const WRITER_SECTION_HEADER =
+  /^(?:(?:content|script|writing|copy)\s+(?:requirements|instructions|notes)|writer\s+notes)\s*:?\s*$/i;
+const SECTION_HEADER = /^[^:]{1,60}:\s*$/;
+
+// Removes writer-instruction sections (from their header to the next "Header:" line or the end).
+export function stripWriterNotes(text: string): string {
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (WRITER_SECTION_HEADER.test(trimmed)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping && SECTION_HEADER.test(trimmed)) skipping = false;
+    if (!skipping) kept.push(line);
+  }
+  return kept.join("\n").trim();
+}
+
 const SCRIPT_MODES: ScriptMode[] = ["new", "rewrite", "new-angle"];
 const VIDEO_MODES: VideoMode[] = ["voiceover", "music-only"];
 
@@ -160,10 +182,9 @@ export function loadConfig(
       );
     }
 
-    const description = readFileSync(
-      descriptionFile,
-      "utf8"
-    ).trim();
+    const description = stripWriterNotes(
+      readFileSync(descriptionFile, "utf8").trim()
+    );
 
     const videos = readdirSync(videoDirectory)
       .filter((file) => /\.(mp4|mov|m4v)$/i.test(file))

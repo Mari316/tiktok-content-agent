@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { loadConfig } from "./config.js";
+import { loadConfig, stripWriterNotes } from "./config.js";
 
 const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE"] as const;
 const saved: Record<string, string | undefined> = {};
@@ -129,5 +129,63 @@ describe("modes are independent of paths", () => {
     delete process.env.SCRIPT_MODE;
     process.env.VIDEO_MODE = "music";
     assert.throws(() => loadConfig(configPath), /Invalid VIDEO_MODE/);
+  });
+});
+
+describe("stripWriterNotes", () => {
+  const product = [
+    "Product name: Demo Perfume",
+    "Brand: Demo",
+    "Fragrance notes:",
+    "Top: Rock salt",
+    "Content requirements:",
+    "Create a natural, engaging English TikTok Shop promotional script.",
+    "Do not invent prices.",
+    "",
+    "Care:",
+    "Keep away from heat",
+    "Writer notes:",
+    "Sound friendly.",
+  ].join("\n");
+
+  it("removes writer-instruction sections up to the next header or the end", () => {
+    const cleaned = stripWriterNotes(product);
+    assert.ok(!cleaned.includes("Content requirements"));
+    assert.ok(!cleaned.includes("Create a natural"));
+    assert.ok(!cleaned.includes("Do not invent prices"));
+    assert.ok(!cleaned.includes("Writer notes"));
+    assert.ok(!cleaned.includes("Sound friendly"));
+    for (const kept of ["Brand: Demo", "Fragrance notes:", "Top: Rock salt", "Care:", "Keep away from heat"]) {
+      assert.ok(cleaned.includes(kept), kept);
+    }
+  });
+
+  it("is case-insensitive and accepts a missing colon", () => {
+    assert.equal(stripWriterNotes("Brand: X\nSCRIPT REQUIREMENTS\nBe nice.\n"), "Brand: X");
+  });
+
+  it("keeps genuine specification sections such as Requirements", () => {
+    const text = "Brand: X\nRequirements: 2 AA batteries\nRequirements:\n- USB cable";
+    assert.equal(stripWriterNotes(text), text);
+  });
+
+  it("leaves text without such a section unchanged", () => {
+    const text = "Product name: T\n- a thing\n- another thing";
+    assert.equal(stripWriterNotes(text), text);
+  });
+});
+
+describe("loadConfig ignores writer-instruction sections", () => {
+  it("keeps them out of features and description", () => {
+    process.env.PRODUCT_ID = "demo";
+    const root = path.dirname(configPath);
+    writeFileSync(
+      path.join(root, "products", "demo", "product.txt"),
+      "Product name: Demo\nBrand: Demo\nContent requirements:\nUse a strong hook.\n",
+    );
+    const { product } = loadConfig(configPath);
+    assert.deepEqual(product.features, ["Brand: Demo"]);
+    assert.ok(!product.description.includes("strong hook"));
+    assert.equal(product.name, "Demo");
   });
 });

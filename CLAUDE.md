@@ -76,7 +76,7 @@ PRODUCT_ID=kneepillow npx tsx src/render-smart-video.ts
 Желаемый onboarding товара: только создать `products/<id>/product.txt`, положить исходники в `products/<id>/videos/`; не править код каждого товара.
 
 Особенности текущих данных (на 18.10.2026):
-- `products/moroccanoil/product.txt` содержит служебные строки (`Content requirements: ...`). Разбор конфига пропускает их в блок «PRODUCT FACTS» для модели — это шум в запросе; решение отложено (см. §10).
+- Разделы `product.txt` с пожеланиями к тексту (`Content requirements:`, `Script requirements:`, `Writing instructions:`, `Copy notes:`, `Writer notes:`) агентом **игнорируются** (`stripWriterNotes` в `config.ts`): ни в факты, ни в описание они не попадают; правила текста заданы в коде. Обычный раздел `Requirements:` (например, батарейки) не затрагивается.
 - `products/kneepillow/product.txt` сейчас без раздела «Manufacturer-reported benefits»: медицинские заявления производителя модели не передаются.
 - В `products/` появилась папка `iceteamaker` (пока только видео, игнорируется Git).
 
@@ -252,7 +252,7 @@ and .../products/kneepillow/output/voice.wav
 - Moroccanoil: основной ролик `final.mp4`, перемонтированные `moroccanoil_001.mp4` и `moroccanoil_002.mp4` (принят визуально), варианты в `output/variants/`: `music-001` (без звука), `rewrite-001`, `angle-001` (каждый с готовым видео). В Git лежат только `script.json` и `smart-edit-plan.json` вариантов `rewrite-001` и `angle-001` и план `music-001`.
 - Реализованы все режимы из §7: `new`, `rewrite`, `new-angle`, `voiceover`, `music-only`; `VARIANT`, `SCRIPT_MODE`, `VIDEO_MODE`.
 - Git: локальный репозиторий без remote, рабочее дерево чистое; медиа, WAV/MP4 и `.venv` в `.gitignore`. История коммитов: `git log --oneline`.
-- Тесты: 56 из 56 проходят (`npx tsx --test src/*.test.ts`), `npx tsc --noEmit` чистый.
+- Тесты: 67 из 67 проходят (`npx tsx --test src/*.test.ts`), `npx tsc --noEmit` чистый.
 - Не запускать повторно без причины: генерацию сценария/голоса и Vision-анализ (длительные, результаты готовы).
 - Не проверено на реальной генерации: действие строки «назови товар» в запросе (нужен запуск Qwen и Kokoro, только с разрешения). У готового `angle-001` товар в тексте не назван.
 
@@ -351,7 +351,6 @@ npx tsx --test src/*.test.ts
 2. Подбор кадров по смыслу фразы: переработать запрос Vision (повторный анализ ~20 мин) и снимать более разнообразный материал.
 3. Самый интересный момент действия вместо центра кандидата.
 4. Меньше вызовов Ollama: необязательная подготовка пунктуации TTS, проверка видимости, кеш скорости речи.
-5. Очистить `products/moroccanoil/product.txt` от служебных строк в блоке фактов.
-6. Добавить остальные тестовые файлы в `npm test` (сейчас он запускает только `script-validation`).
+5. Добавить остальные тестовые файлы в `npm test` (сейчас он запускает только `script-validation`).
 
 **Главное правило:** не ломать успешно работающие генератор сценариев, Kokoro и кеш анализатора ради абстрактного рефакторинга.
