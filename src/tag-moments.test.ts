@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { LABELS_FILE, TAGS_FILE, buildReport, parseArguments, runTagging, type TaggingOptions } from "./tag-moments";
 import { MOMENTS_FILE } from "./scan-footage";
 import { PANEL_VERSION, type VisionDeps } from "./moment-vision";
-import { MOMENT_LABELS_FORMAT, MOMENT_TAGS_FORMAT, momentKey, parseTagsFile, type MomentRef } from "./moment-tags";
+import { MOMENT_LABELS_FORMAT, MOMENT_TAGS_FORMAT, cueEvidence, momentKey, parseTagsFile, type MomentRef } from "./moment-tags";
 import { CUE_NAMES } from "./visual-cues";
 import { extractRequirements } from "./visual-requirements";
 
@@ -37,15 +37,19 @@ const ok = (record: Record<string, unknown>) => new Response(JSON.stringify({ me
 
 function harness(script: Script = () => ok({ liquid_pouring: false })) {
   const asked: number[] = [];
+  const prompts: string[] = [];
   const deps: VisionDeps = {
     runFfmpeg: async (args) => {
       asked.push(Number(args[args.indexOf("-ss") + 1]));
       return { stdout: JPEG, stderr: "", code: 0 };
     },
-    fetchImpl: (async () => script(asked.length, asked[asked.length - 1])) as unknown as typeof fetch,
+    fetchImpl: (async (_url: string, init: RequestInit) => {
+      prompts.push(JSON.parse(init.body as string).messages[0].content);
+      return script(asked.length, asked[asked.length - 1]);
+    }) as unknown as typeof fetch,
     sleep: async () => undefined,
   };
-  return { deps, asked };
+  return { deps, asked, prompts };
 }
 const options = (extra: Partial<TaggingOptions> = {}): TaggingOptions => ({
   analysisDirectory: analysis,
@@ -306,11 +310,153 @@ describe("reliability rules and report accuracy", () => {
   });
 });
 
+describe("optional second frames", () => {
+  // First frames: 'brews' is met (pouring yes everywhere); 'add tea' has one item yes at -ss 4 (moment 2).
+  const firstPass = (_n: number, at: number) => ok({ liquid_pouring: true, item_placed_in_container: at === 4 });
+  const secondFrameAnswer = () => ok({ item_placed_in_container: true, loose_material_or_spoon: false });
+  const firstThenSecond = (firstCalls: number) => (n: number, at: number) => (n <= firstCalls ? firstPass(n, at) : secondFrameAnswer());
+
+  it("is off by default: no second frames, no summary, same file as before", async () => {
+    const h = harness(firstPass);
+    const summary = await runTagging(options({ deps: h.deps }));
+    assert.equal(summary.secondPass, undefined);
+    assert.equal(h.asked.length, 4);
+    assert.ok(Object.values(readTags().tags).every((t: any) => t.frames.length === 1));
+    assert.ok(!/Second frames/.test(summary.report));
+  });
+
+  it("adds frames only to the chosen moments, after the first pass, keeping first frames byte for byte", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    const before = readTags();
+    const h = harness(secondFrameAnswer);
+    const summary = await runTagging(options({ deps: h.deps, secondFrames: 3 }));
+    const pass = summary.secondPass!;
+    assert.ok(pass.selected.length >= 1 && pass.selected.length <= 3);
+    assert.equal(h.asked.length, pass.selected.length);
+    assert.equal(pass.done, pass.selected.length);
+    const after = readTags();
+    for (const [key, tag] of Object.entries(after.tags) as Array<[string, any]>) {
+      assert.deepEqual(tag.frames[0], before.tags[key].frames[0], "first frame untouched");
+    }
+    const withSecond = Object.values(after.tags).filter((t: any) => t.frames.length === 2);
+    assert.equal(withSecond.length, pass.selected.length);
+    for (const t of withSecond as any[]) assert.equal(t.frames[1].role, "confirmation");
+    assert.match(summary.report, /Second frames \(limit 3 in total, 0 already in the file\)/);
+  });
+
+  it("asks only the unmet sentence's cues on the second frame, never the button", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    const h = harness(secondFrameAnswer);
+    await runTagging(options({ deps: h.deps, secondFrames: 4 }));
+    assert.ok(h.prompts.length > 0);
+    for (const prompt of h.prompts) {
+      assert.ok(!prompt.includes("button_pressed"));
+      assert.ok(prompt.includes("loose_material_or_spoon") && prompt.includes("item_placed_in_container"));
+      assert.ok(!prompt.includes("liquid_pouring"));
+    }
+    for (const t of Object.values(readTags().tags) as any[]) {
+      for (const f of t.frames.slice(1)) assert.deepEqual(Object.keys(f.answers).sort(), ["item_placed_in_container", "loose_material_or_spoon"]);
+    }
+  });
+
+  it("the limit is a total for the file: a repeat run does no new Vision work, a larger limit adds more", async () => {
+    const secondNo = () => ok({ item_placed_in_container: false, loose_material_or_spoon: false });
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    const first = await runTagging(options({ deps: harness(secondNo).deps, secondFrames: 2 }));
+    assert.equal(first.secondPass!.done, 2);
+    const again = harness(secondNo);
+    const second = await runTagging(options({ deps: again.deps, secondFrames: 2 }));
+    assert.equal(again.asked.length, 0);
+    assert.equal(second.secondPass!.alreadyInFile, 2);
+    assert.equal(second.secondPass!.selected.length, 0);
+    const more = harness(secondNo);
+    const third = await runTagging(options({ deps: more.deps, secondFrames: 4 }));
+    assert.equal(more.asked.length, 2);
+    assert.equal(third.secondPass!.alreadyInFile, 2);
+  });
+
+  it("two agreeing frames make an uncertain cue likely, never confirmed, and the report says so", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    const summary = await runTagging(options({ deps: harness(secondFrameAnswer).deps, secondFrames: 3 }));
+    const tags = parseTagsFile(readTags());
+    assert.equal(tags.status, "ok");
+    if (tags.status !== "ok") return;
+    const levels = Object.values(tags.file.tags).map((t) => cueEvidence("item_placed_in_container", t).level);
+    assert.ok(levels.includes("likely"));
+    assert.ok(!levels.includes("confirmed") && !levels.includes("verified"));
+    assert.match(summary.report, /item_placed_in_container .*likely/);
+  });
+
+  it("waits for the first pass: nothing is spent while moments still lack a first frame", async () => {
+    const h = harness(firstPass);
+    const summary = await runTagging(options({ deps: h.deps, budget: 2, secondFrames: 4 }));
+    assert.equal(h.asked.length, 2);
+    assert.match(summary.secondPass!.skipped ?? "", /still need their first frame/);
+    assert.equal(summary.secondPass!.selected.length, 0);
+  });
+
+  it("does nothing without a script", async () => {
+    const h = harness(firstPass);
+    const summary = await runTagging(options({ deps: h.deps, narration: undefined, secondFrames: 4 }));
+    assert.equal(h.asked.length, 4);
+    assert.match(summary.secondPass!.skipped ?? "", /no script/);
+  });
+
+  it("a failed second frame is not stored and is tried again next time", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    const failing = harness(() => new Response("busy", { status: 503 }));
+    const summary = await runTagging(options({ deps: failing.deps, secondFrames: 2 }));
+    assert.equal(summary.secondPass!.done, 0);
+    assert.equal(summary.secondPass!.failed.length, summary.secondPass!.selected.length);
+    assert.ok(Object.values(readTags().tags).every((t: any) => t.frames.length === 1));
+    const retry = harness(secondFrameAnswer);
+    const again = await runTagging(options({ deps: retry.deps, secondFrames: 2 }));
+    assert.equal(again.secondPass!.done, again.secondPass!.selected.length);
+    assert.ok(again.secondPass!.done >= 1);
+  });
+
+  it("a fatal Ollama error stops the second pass and keeps what is saved", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    let n = 0;
+    const h = harness(() => {
+      if (++n === 2) throw new TypeError("fetch failed");
+      return secondFrameAnswer();
+    });
+    const summary = await runTagging(options({ deps: h.deps, secondFrames: 4 }));
+    assert.ok(summary.fatal);
+    assert.equal(h.asked.length, 2);
+    assert.equal(summary.secondPass!.done, 1);
+    assert.equal(Object.values(readTags().tags).filter((t: any) => t.frames.length === 2).length, 1);
+  });
+
+  it("never touches human labels or moments.json, and leaves no temporary files", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    const labels = JSON.stringify({ format: MOMENT_LABELS_FORMAT, labels: [] });
+    writeFileSync(path.join(analysis, LABELS_FILE), labels);
+    const moments = readFileSync(path.join(analysis, MOMENTS_FILE), "utf8");
+    await runTagging(options({ deps: harness(secondFrameAnswer).deps, secondFrames: 4 }));
+    assert.equal(readFileSync(path.join(analysis, LABELS_FILE), "utf8"), labels);
+    assert.equal(readFileSync(path.join(analysis, MOMENTS_FILE), "utf8"), moments);
+    assert.deepEqual(readdirSync(analysis).filter((n) => n.includes(".tmp-")), []);
+  });
+
+  it("with --force the first frames are redone and second frames are chosen again", async () => {
+    await runTagging(options({ deps: harness(firstPass).deps }));
+    await runTagging(options({ deps: harness(secondFrameAnswer).deps, secondFrames: 2 }));
+    const h = harness(firstThenSecond(4));
+    const summary = await runTagging(options({ deps: h.deps, force: true, secondFrames: 2 }));
+    assert.equal(h.asked.length, 4 + summary.secondPass!.selected.length);
+  });
+});
+
 describe("command line", () => {
   it("reads --budget and --force and rejects anything else", () => {
     assert.deepEqual(parseArguments([]), { force: false });
     assert.deepEqual(parseArguments(["--budget=5", "--force"]), { budget: 5, force: true });
     assert.deepEqual(parseArguments(["--budget=0"]), { budget: 0, force: false });
+    assert.deepEqual(parseArguments(["--second-frames=8"]), { force: false, secondFrames: 8 });
+    assert.deepEqual(parseArguments(["--second-frames=0", "--budget=3"]), { budget: 3, force: false, secondFrames: 0 });
+    for (const bad of ["--second-frames=-1", "--second-frames=x", "--second-frames=", "--second-frames=2.5"]) assert.throws(() => parseArguments([bad]), bad);
     for (const bad of ["--budget=-1", "--budget=x", "--budget=1.5", "--budget=", "--nope"]) assert.throws(() => parseArguments([bad]), bad);
   });
 });

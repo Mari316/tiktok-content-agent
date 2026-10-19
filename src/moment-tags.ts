@@ -15,7 +15,7 @@
 //   verified    a human label says the cue is present (the only route to "verified")
 //   excluded    a human label says the cue is NOT present (overrides the model)
 
-import { getCue, isCueName, type CueName } from "./visual-cues.js";
+import { CUE_NAMES, getCue, isCueName, type CueName } from "./visual-cues.js";
 import type { VisualRequirement } from "./visual-requirements.js";
 
 export const MOMENT_TAGS_FORMAT = "moment-tags/1";
@@ -433,4 +433,176 @@ export function summarizeMatches(matches: RequirementMatch[], moments: MomentRef
     analyzedMoments: analyzed,
     totalMoments: moments.length,
   };
+}
+
+// --- Second frames (T1-f) --------------------------------------------------------------------
+//
+// One frame sees about a second of a 3-second moment. A second frame is spent only where it can
+// change an answer about a script requirement that is still unmet, and never on a button press.
+
+// A sampled frame is taken to have "seen" this many seconds on each side of it.
+export const FRAME_COVERAGE_RADIUS = 0.5;
+// A second frame must show at least this many seconds the first one did not (explore lane).
+export const MIN_ADDED_COVERAGE = 0.5;
+export const MAX_CORROBORATE_PER_REQUIREMENT = 2;
+const PRIORITY_WEIGHT = 0.6;
+const COVERAGE_WEIGHT = 0.4;
+
+// Adds one frame to an existing tag without touching its other frames. A frame at the same second
+// merges its answers instead. A moment without a tag is left alone (the first frame comes first).
+export function appendFrame(file: MomentTagsFile, key: string, frame: FrameAnswers): MomentTagsFile {
+  const tag = file.tags[key];
+  if (!tag) return file;
+  const incoming: FrameAnswers = { seconds: frame.seconds, role: frame.role, answers: normalizeAnswers(frame.answers) };
+  const same = tag.frames.find((existing) => Math.abs(existing.seconds - incoming.seconds) < 1e-9);
+  const frames = same
+    ? tag.frames.map((existing) => (existing === same ? { ...existing, answers: { ...existing.answers, ...incoming.answers } } : existing))
+    : [...tag.frames, incoming];
+  return normalizeFile({ ...file, tags: { ...file.tags, [key]: { ...tag, frames } } });
+}
+
+function coveredSeconds(moment: { startSeconds: number; durationSeconds: number }, seconds: number[]): number {
+  const end = moment.startSeconds + moment.durationSeconds;
+  const spans = seconds
+    .map((t) => [Math.max(moment.startSeconds, t - FRAME_COVERAGE_RADIUS), Math.min(end, t + FRAME_COVERAGE_RADIUS)] as const)
+    .filter(([a, b]) => b > a)
+    .sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let reach = -Infinity;
+  for (const [a, b] of spans) {
+    const from = Math.max(a, reach);
+    if (b > from) total += b - from;
+    reach = Math.max(reach, b);
+  }
+  return total;
+}
+
+// Seconds of the moment a new frame would show that the existing frames did not.
+export function addedCoverage(moment: { startSeconds: number; durationSeconds: number }, existing: number[], added: number): number {
+  return Math.round((coveredSeconds(moment, [...existing, added]) - coveredSeconds(moment, existing)) * 1e6) / 1e6;
+}
+
+export type SecondFrameTarget = {
+  key: string;
+  momentId: number;
+  seconds: number;
+  // Only cues that can be trusted at all (never an untrusted one).
+  cues: CueName[];
+  // corroborate: the first frame already said yes; explore: nothing seen yet, look at unseen time.
+  reason: "corroborate" | "explore";
+  sentenceIndexes: number[];
+  addedCoverage: number;
+};
+
+export type SecondFrameOptions = {
+  // How many second frames may be spent in total (the caller subtracts those already in the file).
+  limit: number;
+  // Where the second frame goes (confirmationFrameSeconds); null when the window is too short.
+  pickSecond: (moment: MomentRef, firstSeconds: number) => number | null;
+};
+
+type Candidate = { moment: MomentRef; second: number; added: number; reason: "corroborate" | "explore"; explore: number };
+
+const UNMET: ReadonlySet<MatchStatus> = new Set<MatchStatus>(["possible", "unverified", "not_found"]);
+
+// Which moments get a second frame, in the order they should be analysed.
+//  - Only requirements that are still unmet are served (best evidence below "likely"; a requirement
+//    that is not yet analysed, needs no shot, or rests only on untrusted cues is skipped).
+//  - Per requirement two lanes alternate: "explore" (no yes yet; ranked by T0 priority and by how
+//    much unseen time the new frame would show) and "corroborate" (first frame said yes; at most
+//    MAX_CORROBORATE_PER_REQUIREMENT, and at most half of the budget, so false positives cannot
+//    use it all). Requirements take turns, so one sentence cannot use the whole budget.
+//  - A human label on a cue settles it: that moment is left alone. Moments that already have a
+//    confirmation frame are skipped.
+export function selectSecondFrameTargets(
+  requirements: VisualRequirement[],
+  moments: MomentRef[],
+  file: MomentTagsFile | undefined,
+  labels: HumanLabel[],
+  options: SecondFrameOptions
+): SecondFrameTarget[] {
+  const limit = Math.max(0, Math.floor(options.limit));
+  if (!file || limit === 0 || moments.length === 0) return [];
+  const matches = matchRequirements(requirements, moments, file, labels);
+  const byPriority = [...moments].sort((a, b) => a.priority - b.priority || a.id - b.id);
+  const rank = new Map(byPriority.map((moment, index) => [momentKey(moment), index]));
+  const denominator = Math.max(1, moments.length - 1);
+  const labelMap = labelsByKey(labels);
+  const lanes: Array<{ requirement: VisualRequirement; order: Candidate[] }> = [];
+
+  requirements.forEach((requirement, index) => {
+    if (!requirement.needsLiteralShot || !UNMET.has(matches[index].status)) return;
+    const askable = requirement.cues.map((entry) => entry.cue).filter((cue) => getCue(cue).tier !== "untrusted");
+    if (askable.length === 0) return;
+
+    const explore: Candidate[] = [];
+    const corroborate: Candidate[] = [];
+    for (const moment of byPriority) {
+      const key = momentKey(moment);
+      const tag = file.tags[key];
+      if (!tag || tag.frames.length === 0 || tag.frames.some((frame) => frame.role === "confirmation")) continue;
+      const mine = labelMap.get(key) ?? [];
+      if (mine.some((label) => askable.includes(label.cue))) continue;
+      const evidence = askable.map((cue) => cueEvidence(cue, tag, mine));
+      if (evidence.some((item) => item.weight >= LEVEL_WEIGHT.likely)) continue;
+      const first = tag.frames.filter((frame) => frame.role === "primary").map((frame) => frame.seconds);
+      if (first.length === 0) continue;
+      const second = options.pickSecond(moment, first[0]);
+      if (second === null || second === undefined) continue;
+      const added = addedCoverage(moment, tag.frames.map((frame) => frame.seconds), second);
+      const priorityScore = 1 - (rank.get(key) ?? 0) / denominator;
+      if (evidence.some((item) => item.yes > 0)) {
+        corroborate.push({ moment, second, added, reason: "corroborate", explore: 0 });
+      } else if (added >= MIN_ADDED_COVERAGE - 1e-9) {
+        explore.push({ moment, second, added, reason: "explore", explore: PRIORITY_WEIGHT * priorityScore + COVERAGE_WEIGHT * Math.min(1, added) });
+      }
+    }
+    explore.sort((a, b) => b.explore - a.explore || a.moment.priority - b.moment.priority || a.moment.id - b.moment.id);
+    // corroborate is already in T0 priority order
+    const order: Candidate[] = [];
+    let e = 0;
+    let c = 0;
+    while (e < explore.length || c < Math.min(corroborate.length, MAX_CORROBORATE_PER_REQUIREMENT)) {
+      if (e < explore.length) order.push(explore[e++]);
+      if (c < Math.min(corroborate.length, MAX_CORROBORATE_PER_REQUIREMENT)) order.push(corroborate[c++]);
+    }
+    lanes.push({ requirement, order });
+  });
+
+  const corroborateLimit = Math.ceil(limit / 2);
+  const chosen = new Map<string, SecondFrameTarget>();
+  const pointer = lanes.map(() => 0);
+  let corroborating = 0;
+  while (chosen.size < limit) {
+    let progressed = false;
+    for (let lane = 0; lane < lanes.length && chosen.size < limit; lane++) {
+      const { requirement, order } = lanes[lane];
+      while (pointer[lane] < order.length) {
+        const candidate = order[pointer[lane]++];
+        const key = momentKey(candidate.moment);
+        const cues = requirement.cues.map((entry) => entry.cue).filter((cue) => getCue(cue).tier !== "untrusted");
+        const existing = chosen.get(key);
+        if (existing) {
+          existing.cues = [...new Set([...existing.cues, ...cues])].sort((a, b) => CUE_NAMES.indexOf(a) - CUE_NAMES.indexOf(b));
+          existing.sentenceIndexes = [...existing.sentenceIndexes, requirement.sentenceIndex];
+          continue; // already paid for; keep looking for this sentence's own next moment
+        }
+        if (candidate.reason === "corroborate" && corroborating >= corroborateLimit) continue;
+        if (candidate.reason === "corroborate") corroborating++;
+        chosen.set(key, {
+          key,
+          momentId: candidate.moment.id,
+          seconds: candidate.second,
+          cues,
+          reason: candidate.reason,
+          sentenceIndexes: [requirement.sentenceIndex],
+          addedCoverage: candidate.added,
+        });
+        progressed = true;
+        break;
+      }
+    }
+    if (!progressed) break;
+  }
+  return [...chosen.values()];
 }

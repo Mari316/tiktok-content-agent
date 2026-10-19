@@ -11,8 +11,12 @@ import {
   emptyFile,
   isStale,
   makeTag,
+  addedCoverage,
+  appendFrame,
   matchRequirement,
   matchRequirements,
+  selectSecondFrameTargets,
+  MAX_CORROBORATE_PER_REQUIREMENT,
   momentKey,
   normalizeAnswers,
   normalizeFile,
@@ -28,6 +32,7 @@ import {
 } from "./moment-tags.js";
 import { extractRequirements, type VisualRequirement } from "./visual-requirements.js";
 import type { CueName } from "./visual-cues.js";
+import { confirmationFrameSeconds } from "./moment-vision.js";
 
 const moment = (id: number, start: number, priority: number, quiet = false, source = "videos/a.mov"): MomentRef => ({
   id, sourceVideo: source, startSeconds: start, durationSeconds: 3, priority, quiet, peakSeconds: start + 1,
@@ -402,5 +407,177 @@ describe("deterministic and independent of product names", () => {
     const before = JSON.stringify([moments, file, requirements]);
     matchRequirements(requirements, moments, file, [{ key: momentKey(moments[0]), cue: "button_pressed", present: true }]);
     assert.equal(JSON.stringify([moments, file, requirements]), before);
+  });
+});
+
+
+describe("adding a second frame", () => {
+  const m = moment(1, 0, 1);
+  const base = () => fileWith([[m, [frame(1, { item_placed_in_container: true, liquid_pouring: null })]]]);
+
+  it("keeps the first frame exactly and does not change the old file", () => {
+    const file = base();
+    const snapshot = JSON.stringify(file);
+    const next = appendFrame(file, momentKey(m), frame(2.2, { item_placed_in_container: true }, "confirmation"));
+    assert.equal(JSON.stringify(file), snapshot);
+    const frames = next.tags[momentKey(m)].frames;
+    assert.deepEqual(frames[0], file.tags[momentKey(m)].frames[0]);
+    assert.deepEqual(frames.map((f) => [f.seconds, f.role]), [[1, "primary"], [2.2, "confirmation"]]);
+  });
+
+  it("frames are kept in time order whatever order they arrive in", () => {
+    const next = appendFrame(base(), momentKey(m), frame(0.3, { item_placed_in_container: false }, "confirmation"));
+    assert.deepEqual(next.tags[momentKey(m)].frames.map((f) => f.seconds), [0.3, 1]);
+  });
+
+  it("a frame at the same second merges its answers instead of duplicating", () => {
+    const next = appendFrame(base(), momentKey(m), frame(1, { loose_material_or_spoon: true }, "confirmation"));
+    const frames = next.tags[momentKey(m)].frames;
+    assert.equal(frames.length, 1);
+    assert.deepEqual(frames[0].answers, { item_placed_in_container: true, liquid_pouring: null, loose_material_or_spoon: true });
+    assert.equal(frames[0].role, "primary");
+  });
+
+  it("a moment without a first frame is left alone", () => {
+    const file = base();
+    assert.equal(appendFrame(file, "nope|0|3", frame(1, {}, "confirmation")), file);
+  });
+
+  it("two independent yes frames make an uncertain cue likely, never confirmed, however many follow", () => {
+    let file = base();
+    file = appendFrame(file, momentKey(m), frame(2.2, { item_placed_in_container: true }, "confirmation"));
+    assert.equal(cueEvidence("item_placed_in_container", file.tags[momentKey(m)]).level, "likely");
+    file = appendFrame(file, momentKey(m), frame(2.7, { item_placed_in_container: true }, "confirmation"));
+    assert.equal(cueEvidence("item_placed_in_container", file.tags[momentKey(m)]).level, "likely");
+  });
+
+  it("extra frames never verify a button press", () => {
+    let file = fileWith([[m, [frame(1, { button_pressed: true })]]]);
+    for (const seconds of [1.6, 2.2, 2.8]) file = appendFrame(file, momentKey(m), frame(seconds, { button_pressed: true }, "confirmation"));
+    assert.equal(cueEvidence("button_pressed", file.tags[momentKey(m)]).level, "unverified");
+  });
+
+  it("a frame that asked for fewer cues leaves the rest unknown, not false", () => {
+    const file = appendFrame(base(), momentKey(m), frame(2.2, { item_placed_in_container: false }, "confirmation"));
+    assert.equal(cueEvidence("liquid_pouring", file.tags[momentKey(m)]).level, "unknown");
+    assert.equal(cueEvidence("item_placed_in_container", file.tags[momentKey(m)]).level, "possible");
+  });
+
+  it("measures how much unseen time a frame would show", () => {
+    assert.equal(addedCoverage(m, [1], 1), 0);
+    assert.equal(addedCoverage(m, [1], 2.5), 1);
+    assert.equal(addedCoverage(m, [1], 1.5), 0.5);
+    assert.equal(addedCoverage(m, [0.1], 2.9), 0.6); // both frames sit at the edges, where less than a second is visible
+  });
+});
+
+describe("choosing second frames", () => {
+  const many = (count: number) => Array.from({ length: count }, (_, i) => moment(i + 1, i * 3, i + 1, i % 3 === 2));
+  const pick = { pickSecond: confirmationFrameSeconds };
+  const none = (list: MomentRef[], answers: Partial<Record<CueName, boolean | null>> = { liquid_pouring: false }) =>
+    list.map((m) => [m, [frame(m.startSeconds + 1, answers)]] as [MomentRef, FrameAnswers[]]);
+  const withYes = (list: MomentRef[], yesIds: number[], cue: CueName = "item_placed_in_container") =>
+    list.map((m) => [m, [frame(m.startSeconds + 1, { [cue]: yesIds.includes(m.id), liquid_pouring: true })]] as [MomentRef, FrameAnswers[]]);
+  const pickTargets = (list: MomentRef[], file: MomentTagsFile, limit: number, labels: HumanLabel[] = [], reqs = requirements) =>
+    selectSecondFrameTargets(reqs, list, file, labels, { limit, ...pick });
+
+  it("serves the unmet 'add tea' sentence with a corroborating frame first-frame yes, and exploring ones", () => {
+    const list = many(10);
+    const targets = pickTargets(list, fileWith(withYes(list, [4])), 6);
+    const corroborate = targets.filter((t) => t.reason === "corroborate");
+    assert.deepEqual(corroborate.map((t) => t.momentId), [4]);
+    assert.ok(targets.some((t) => t.reason === "explore"));
+    assert.ok(targets.every((t) => t.sentenceIndexes.includes(addTea.sentenceIndex)));
+    const four = targets.find((t) => t.momentId === 4)!;
+    assert.ok(Math.abs(four.seconds - 10) >= INDEPENDENT_FRAME_GAP);
+    assert.ok(four.seconds >= list[3].startSeconds && four.seconds < list[3].startSeconds + 3);
+  });
+
+  it("selects the moment of an action the first frame missed, from time and priority alone", () => {
+    const list = many(10);
+    // The best-priority moment saw nothing for the cue, as the scoop frame did in the real data.
+    const file = fileWith(none(list));
+    const targets = pickTargets(list, file, 3);
+    assert.ok(targets.some((t) => t.momentId === 1), "the highest T0 priority moment is searched");
+    assert.ok(targets.every((t) => t.reason === "explore"));
+  });
+
+  it("never asks about a button press, and does not serve a button-only sentence", () => {
+    const list = many(6);
+    const file = fileWith(withYes(list, [2]));
+    for (const target of pickTargets(list, file, 8)) assert.ok(!target.cues.includes("button_pressed"));
+    const buttonOnly = requirements.filter((r) => r.sentenceIndex === button.sentenceIndex);
+    assert.deepEqual(pickTargets(list, fileWith(list.map((m) => [m, [frame(m.startSeconds + 1, { button_pressed: true })]] as [MomentRef, FrameAnswers[]])), 8, [], buttonOnly), []);
+  });
+
+  it("does nothing for met requirements, without a file, with no budget, or before the first pass", () => {
+    const list = many(5);
+    const met = fileWith(list.map((m) => [m, [frame(m.startSeconds + 1, { liquid_pouring: true, loose_material_or_spoon: true })]] as [MomentRef, FrameAnswers[]]));
+    // 'brews' is confirmed; 'add tea' is only possible, so only it can be served
+    assert.ok(pickTargets(list, met, 5).every((t) => t.sentenceIndexes.every((i) => i === addTea.sentenceIndex)));
+    const reqPouring = requirements.filter((r) => r.sentenceIndex === pouring.sentenceIndex);
+    assert.deepEqual(pickTargets(list, met, 5, [], reqPouring), []);
+    assert.deepEqual(selectSecondFrameTargets(requirements, list, undefined, [], { limit: 5, ...pick }), []);
+    assert.deepEqual(pickTargets(list, met, 0), []);
+    assert.deepEqual(pickTargets(list, emptyFile("m", 1, []), 5), []);
+  });
+
+  it("false positives cannot use the whole budget", () => {
+    const list = many(12);
+    const file = fileWith(withYes(list, [1, 2, 3, 4, 5, 6]));
+    const targets = pickTargets(list, file, 6);
+    const corroborating = targets.filter((t) => t.reason === "corroborate").length;
+    assert.ok(corroborating <= MAX_CORROBORATE_PER_REQUIREMENT);
+    assert.ok(corroborating <= Math.ceil(6 / 2));
+    assert.ok(targets.filter((t) => t.reason === "explore").length >= 4);
+    assert.equal(pickTargets(list, file, 2).filter((t) => t.reason === "corroborate").length <= 1, true);
+  });
+
+  it("leaves alone moments a human labelled, that already have a second frame, or are already likely", () => {
+    const list = many(6);
+    let file = fileWith(withYes(list, [1, 2, 3]));
+    file = appendFrame(file, momentKey(list[0]), frame(list[0].startSeconds + 2.2, { item_placed_in_container: false }, "confirmation"));
+    file = appendFrame(file, momentKey(list[1]), frame(list[1].startSeconds + 0.2, { item_placed_in_container: true }, "confirmation"));
+    const labels: HumanLabel[] = [{ key: momentKey(list[2]), cue: "item_placed_in_container", present: false }];
+    const picked = pickTargets(list, file, 10, labels).map((t) => t.momentId);
+    assert.ok(!picked.includes(1) && !picked.includes(2) && !picked.includes(3));
+  });
+
+  it("skips a window where the new frame would show almost nothing new", () => {
+    const list = [moment(1, 0, 1)];
+    const file = fileWith(none(list));
+    const tiny = selectSecondFrameTargets(requirements, list, file, [], { limit: 3, pickSecond: (_, first) => first + 0.3 });
+    assert.deepEqual(tiny, []);
+    assert.equal(selectSecondFrameTargets(requirements, list, file, [], { limit: 3, pickSecond: () => null }).length, 0);
+  });
+
+  it("sentences take turns and a moment wanted by two is analysed once with both sets of cues", () => {
+    const list = many(8);
+    const sentences = "Just add tea or coffee. Then lift the lid.";
+    const reqs = extractRequirements(sentences, "Anything");
+    const file = fileWith(none(list, { liquid_pouring: false }));
+    const targets = selectSecondFrameTargets(reqs, list, file, [], { limit: 4, ...pick });
+    assert.equal(new Set(targets.map((t) => t.momentId)).size, targets.length);
+    const served = new Set(targets.flatMap((t) => t.sentenceIndexes));
+    assert.ok(served.has(0) && served.has(1));
+    const both = targets.find((t) => t.sentenceIndexes.length === 2);
+    if (both) assert.ok(both.cues.includes("lid_or_cover_handled") && both.cues.includes("loose_material_or_spoon"));
+  });
+
+  it("is independent of product names, ids and absolute times", () => {
+    const list = many(9);
+    const shifted = list.map((m) => ({ ...m, id: m.id + 500, sourceVideo: "other/clip.mov", startSeconds: m.startSeconds + 100 }));
+    const a = pickTargets(list, fileWith(withYes(list, [3])), 6, [], extractRequirements("Just add tea or coffee.", "Alpha"));
+    const b = pickTargets(shifted, fileWith(withYes(shifted, [503])), 6, [], extractRequirements("Just add tea or coffee.", "Omega Seven"));
+    const offset = (t: (typeof a)[number], list: MomentRef[]) => +(t.seconds - list.find((m) => m.id === t.momentId)!.startSeconds).toFixed(3);
+    assert.deepEqual(a.map((t) => [t.reason, t.momentId, offset(t, list)]), b.map((t) => [t.reason, t.momentId - 500, offset(t, shifted)]));
+  });
+
+  it("is deterministic and does not change its inputs", () => {
+    const list = many(9);
+    const file = fileWith(withYes(list, [2, 5]));
+    const snapshot = JSON.stringify([list, file, requirements]);
+    assert.deepEqual(pickTargets(list, file, 6), pickTargets([...list].reverse(), file, 6));
+    assert.equal(JSON.stringify([list, file, requirements]), snapshot);
   });
 });
