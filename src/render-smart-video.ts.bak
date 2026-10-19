@@ -1,0 +1,115 @@
+
+import { readFile, mkdir } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import path from "node:path";
+
+const PLAN_FILE = "videos/smart-edit-plan.json";
+const OUTPUT_FILE = "videos/output/tote-bag-smart.mp4";
+
+type Clip = {
+  sourceStartSeconds: number;
+  durationSeconds: number;
+  outputDurationSeconds: number;
+  playbackSpeed: number;
+  action: string;
+};
+
+type EditPlan = {
+  sourceVideo: string;
+  audioFile: string;
+  totalDurationSeconds: number;
+  clips: Clip[];
+};
+
+function run(command: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: "inherit",
+    });
+
+    child.on("error", reject);
+
+    child.on("close", (code) => {
+      if (code === 0) resolve();
+      else reject(
+        new Error(`${command} exited with code ${code}`)
+      );
+    });
+  });
+}
+
+async function main() {
+  const plan: EditPlan = JSON.parse(
+    await readFile(PLAN_FILE, "utf8")
+  );
+
+  await mkdir(path.dirname(OUTPUT_FILE), {
+    recursive: true,
+  });
+
+  const args: string[] = [];
+
+  for (const clip of plan.clips) {
+    args.push(
+      "-ss", clip.sourceStartSeconds.toFixed(3),
+      "-t", clip.durationSeconds.toFixed(3),
+      "-i", plan.sourceVideo
+    );
+  }
+
+  args.push("-i", plan.audioFile);
+
+  const filters: string[] = [];
+
+  for (let i = 0; i < plan.clips.length; i++) {
+    const clip = plan.clips[i];
+
+    filters.push(
+      `[${i}:v]` +
+      `fps=30,` +
+      `scale=1080:1920:force_original_aspect_ratio=increase,` +
+      `crop=1080:1920,` +
+      `setsar=1,` +
+      `setpts=(PTS-STARTPTS)/${clip.playbackSpeed},` +
+      `trim=duration=${clip.outputDurationSeconds.toFixed(3)},` +
+      `setpts=PTS-STARTPTS[v${i}]`
+    );
+  }
+
+  const inputs = plan.clips
+    .map((_, i) => `[v${i}]`)
+    .join("");
+
+  filters.push(
+    `${inputs}concat=n=${plan.clips.length}:v=1:a=0[outv]`
+  );
+
+  args.push(
+    "-filter_complex", filters.join(";"),
+    "-map", "[outv]",
+    "-map", `${plan.clips.length}:a:0`,
+    "-c:v", "libx264",
+    "-preset", "fast",
+    "-crf", "20",
+    "-pix_fmt", "yuv420p",
+    "-c:a", "aac",
+    "-b:a", "192k",
+    "-t", plan.totalDurationSeconds.toFixed(3),
+    "-movflags", "+faststart",
+    "-y",
+    OUTPUT_FILE
+  );
+
+  console.log(
+    `Rendering ${plan.clips.length} unique clips...`
+  );
+
+  await run("ffmpeg", args);
+
+  console.log(`Video saved: ${OUTPUT_FILE}`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

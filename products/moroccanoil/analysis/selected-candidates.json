@@ -1,0 +1,152 @@
+[
+  {
+    "id": 1,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 11.135
+  },
+  {
+    "id": 2,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
+    "startSeconds": 2.426,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 11.135
+  },
+  {
+    "id": 3,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
+    "startSeconds": 5.209,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 11.135
+  },
+  {
+    "id": 4,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1720.MOV",
+    "startSeconds": 7.635,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 11.135
+  },
+  {
+    "id": 6,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1723.MOV",
+    "startSeconds": 1.85,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 7.2
+  },
+  {
+    "id": 8,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1723.MOV",
+    "startSeconds": 7.2,
+    "durationSeconds": 3.5,
+    "motionScore": 8,
+    "selectionScore": 1,
+    "sceneStartSeconds": 7.2,
+    "sceneEndSeconds": 16.835
+  },
+  {
+    "id": 10,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1723.MOV",
+    "startSeconds": 11.472,
+    "durationSeconds": 3.5,
+    "motionScore": 8,
+    "selectionScore": 1,
+    "sceneStartSeconds": 7.2,
+    "sceneEndSeconds": 16.835
+  },
+  {
+    "id": 11,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1723.MOV",
+    "startSeconds": 13.335,
+    "durationSeconds": 3.5,
+    "motionScore": 8,
+    "selectionScore": 1,
+    "sceneStartSeconds": 7.2,
+    "sceneEndSeconds": 16.835
+  },
+  {
+    "id": 13,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
+    "startSeconds": 2.373,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 19.242
+  },
+  {
+    "id": 14,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
+    "startSeconds": 5.122,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 19.242
+  },
+  {
+    "id": 15,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
+    "startSeconds": 7.871,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 19.242
+  },
+  {
+    "id": 17,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1726.MOV",
+    "startSeconds": 13.368,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 19.242
+  },
+  {
+    "id": 19,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1728.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 16.568
+  },
+  {
+    "id": 22,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1728.MOV",
+    "startSeconds": 7.915,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 16.568
+  },
+  {
+    "id": 24,
+    "sourceVideo": "products/moroccanoil/videos/IMG_1728.MOV",
+    "startSeconds": 13.068,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 16.568
+  }
+]

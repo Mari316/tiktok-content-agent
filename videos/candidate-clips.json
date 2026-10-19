@@ -1,0 +1,392 @@
+[
+  {
+    "id": 1,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 0,
+    "durationSeconds": 2
+  },
+  {
+    "id": 2,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 4,
+    "durationSeconds": 2
+  },
+  {
+    "id": 3,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 6,
+    "durationSeconds": 2
+  },
+  {
+    "id": 4,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 8,
+    "durationSeconds": 2
+  },
+  {
+    "id": 5,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 12,
+    "durationSeconds": 2
+  },
+  {
+    "id": 6,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 14,
+    "durationSeconds": 2
+  },
+  {
+    "id": 7,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 16,
+    "durationSeconds": 2
+  },
+  {
+    "id": 8,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 28,
+    "durationSeconds": 2
+  },
+  {
+    "id": 9,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 30,
+    "durationSeconds": 2
+  },
+  {
+    "id": 10,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 32,
+    "durationSeconds": 2
+  },
+  {
+    "id": 11,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 40,
+    "durationSeconds": 2
+  },
+  {
+    "id": 12,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 42,
+    "durationSeconds": 2
+  },
+  {
+    "id": 13,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 44,
+    "durationSeconds": 2
+  },
+  {
+    "id": 14,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 46,
+    "durationSeconds": 2
+  },
+  {
+    "id": 15,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 48,
+    "durationSeconds": 2
+  },
+  {
+    "id": 16,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 50,
+    "durationSeconds": 2
+  },
+  {
+    "id": 17,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 52,
+    "durationSeconds": 2
+  },
+  {
+    "id": 18,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 54,
+    "durationSeconds": 2
+  },
+  {
+    "id": 19,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 56,
+    "durationSeconds": 2
+  },
+  {
+    "id": 20,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 60,
+    "durationSeconds": 2
+  },
+  {
+    "id": 21,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 62,
+    "durationSeconds": 2
+  },
+  {
+    "id": 22,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 70,
+    "durationSeconds": 2
+  },
+  {
+    "id": 23,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 72,
+    "durationSeconds": 2
+  },
+  {
+    "id": 24,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 74,
+    "durationSeconds": 2
+  },
+  {
+    "id": 25,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 76,
+    "durationSeconds": 2
+  },
+  {
+    "id": 26,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 78,
+    "durationSeconds": 2
+  },
+  {
+    "id": 27,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 80,
+    "durationSeconds": 2
+  },
+  {
+    "id": 28,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 82,
+    "durationSeconds": 2
+  },
+  {
+    "id": 29,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 84,
+    "durationSeconds": 2
+  },
+  {
+    "id": 30,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 86,
+    "durationSeconds": 2
+  },
+  {
+    "id": 31,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 88,
+    "durationSeconds": 2
+  },
+  {
+    "id": 32,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 90,
+    "durationSeconds": 2
+  },
+  {
+    "id": 33,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 92,
+    "durationSeconds": 2
+  },
+  {
+    "id": 34,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 94,
+    "durationSeconds": 2
+  },
+  {
+    "id": 35,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 96,
+    "durationSeconds": 2
+  },
+  {
+    "id": 36,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 98,
+    "durationSeconds": 2
+  },
+  {
+    "id": 37,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 100,
+    "durationSeconds": 2
+  },
+  {
+    "id": 38,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 102,
+    "durationSeconds": 2
+  },
+  {
+    "id": 39,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 104,
+    "durationSeconds": 2
+  },
+  {
+    "id": 40,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 106,
+    "durationSeconds": 2
+  },
+  {
+    "id": 41,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 108,
+    "durationSeconds": 2
+  },
+  {
+    "id": 42,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 112,
+    "durationSeconds": 2
+  },
+  {
+    "id": 43,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 114,
+    "durationSeconds": 2
+  },
+  {
+    "id": 44,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 116,
+    "durationSeconds": 2
+  },
+  {
+    "id": 45,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 118,
+    "durationSeconds": 2
+  },
+  {
+    "id": 46,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 120,
+    "durationSeconds": 2
+  },
+  {
+    "id": 47,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 122,
+    "durationSeconds": 2
+  },
+  {
+    "id": 48,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 124,
+    "durationSeconds": 2
+  },
+  {
+    "id": 49,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 126,
+    "durationSeconds": 2
+  },
+  {
+    "id": 50,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 128,
+    "durationSeconds": 2
+  },
+  {
+    "id": 51,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 130,
+    "durationSeconds": 2
+  },
+  {
+    "id": 52,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 132,
+    "durationSeconds": 2
+  },
+  {
+    "id": 53,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 134,
+    "durationSeconds": 2
+  },
+  {
+    "id": 54,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 138,
+    "durationSeconds": 2
+  },
+  {
+    "id": 55,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 140,
+    "durationSeconds": 2
+  },
+  {
+    "id": 56,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 142,
+    "durationSeconds": 2
+  },
+  {
+    "id": 57,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 144,
+    "durationSeconds": 2
+  },
+  {
+    "id": 58,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 146,
+    "durationSeconds": 2
+  },
+  {
+    "id": 59,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 148,
+    "durationSeconds": 2
+  },
+  {
+    "id": 60,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 150,
+    "durationSeconds": 2
+  },
+  {
+    "id": 61,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 152,
+    "durationSeconds": 2
+  },
+  {
+    "id": 62,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 154,
+    "durationSeconds": 2
+  },
+  {
+    "id": 63,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 156,
+    "durationSeconds": 2
+  },
+  {
+    "id": 64,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 158,
+    "durationSeconds": 2
+  },
+  {
+    "id": 65,
+    "sourceVideo": "videos/raw/tote-bag-long.mp4",
+    "startSeconds": 160,
+    "durationSeconds": 2
+  }
+]

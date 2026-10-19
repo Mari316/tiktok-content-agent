@@ -1,0 +1,569 @@
+[
+  {
+    "frame": "frame-0001.jpg",
+    "timeSeconds": 0,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0002.jpg",
+    "timeSeconds": 2,
+    "visibility": "partial",
+    "confidence": "high",
+    "reason": "Only part of the handbag is visible, and it is significantly obstructed."
+  },
+  {
+    "frame": "frame-0003.jpg",
+    "timeSeconds": 4,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The handbag is clearly visible and open, revealing its contents."
+  },
+  {
+    "frame": "frame-0004.jpg",
+    "timeSeconds": 6,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The handbag is clearly visible and open, with the burgundy/maroon color and design clearly identifiable."
+  },
+  {
+    "frame": "frame-0005.jpg",
+    "timeSeconds": 8,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible and open in the frame."
+  },
+  {
+    "frame": "frame-0006.jpg",
+    "timeSeconds": 10,
+    "visibility": "partial",
+    "confidence": "high",
+    "reason": "Only part of the handbag is visible, and it is significantly obstructed."
+  },
+  {
+    "frame": "frame-0007.jpg",
+    "timeSeconds": 12,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, with its details and design clearly shown."
+  },
+  {
+    "frame": "frame-0008.jpg",
+    "timeSeconds": 14,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and held by a hand."
+  },
+  {
+    "frame": "frame-0009.jpg",
+    "timeSeconds": 16,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on a surface."
+  },
+  {
+    "frame": "frame-0010.jpg",
+    "timeSeconds": 18,
+    "visibility": "partial",
+    "confidence": "high",
+    "reason": "Only part of the handbag is visible, and it is significantly obstructed."
+  },
+  {
+    "frame": "frame-0011.jpg",
+    "timeSeconds": 20,
+    "visibility": "partial",
+    "confidence": "high",
+    "reason": "Only part of the handbag is visible, and it is significantly obstructed."
+  },
+  {
+    "frame": "frame-0012.jpg",
+    "timeSeconds": 22,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame is completely blurred and indistinct, making it impossible to identify any objects, including the handbag."
+  },
+  {
+    "frame": "frame-0013.jpg",
+    "timeSeconds": 24,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame is completely blurred and indistinct, making it impossible to identify any objects, including the handbag."
+  },
+  {
+    "frame": "frame-0014.jpg",
+    "timeSeconds": 26,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame shows only a partial view of a blue surface and a person's arm, with no handbag visible."
+  },
+  {
+    "frame": "frame-0015.jpg",
+    "timeSeconds": 28,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a person's hand."
+  },
+  {
+    "frame": "frame-0016.jpg",
+    "timeSeconds": 30,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on a surface."
+  },
+  {
+    "frame": "frame-0017.jpg",
+    "timeSeconds": 32,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on a surface."
+  },
+  {
+    "frame": "frame-0018.jpg",
+    "timeSeconds": 34,
+    "visibility": "partial",
+    "confidence": "medium",
+    "reason": "Only part of the handbag is visible, and it is significantly obstructed."
+  },
+  {
+    "frame": "frame-0019.jpg",
+    "timeSeconds": 36,
+    "visibility": "partial",
+    "confidence": "high",
+    "reason": "Only part of the handbag is visible, specifically the strap and part of the bag's exterior."
+  },
+  {
+    "frame": "frame-0020.jpg",
+    "timeSeconds": 38,
+    "visibility": "partial",
+    "confidence": "medium",
+    "reason": "Only part of the handbag is visible, and it is significantly obstructed."
+  },
+  {
+    "frame": "frame-0021.jpg",
+    "timeSeconds": 40,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0022.jpg",
+    "timeSeconds": 42,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on the car seat."
+  },
+  {
+    "frame": "frame-0023.jpg",
+    "timeSeconds": 44,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0024.jpg",
+    "timeSeconds": 46,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand with a tassel."
+  },
+  {
+    "frame": "frame-0025.jpg",
+    "timeSeconds": 48,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0026.jpg",
+    "timeSeconds": 50,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0027.jpg",
+    "timeSeconds": 52,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on a car seat."
+  },
+  {
+    "frame": "frame-0028.jpg",
+    "timeSeconds": 54,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on the car seat."
+  },
+  {
+    "frame": "frame-0029.jpg",
+    "timeSeconds": 56,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on a surface."
+  },
+  {
+    "frame": "frame-0030.jpg",
+    "timeSeconds": 58,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame shows the car's interior with a hand holding a cup, but the handbag is not visible."
+  },
+  {
+    "frame": "frame-0031.jpg",
+    "timeSeconds": 60,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0032.jpg",
+    "timeSeconds": 62,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The handbag is clearly visible and can be seen in its entirety."
+  },
+  {
+    "frame": "frame-0033.jpg",
+    "timeSeconds": 64,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame shows only the car's interior and a white cable, with no handbag visible."
+  },
+  {
+    "frame": "frame-0034.jpg",
+    "timeSeconds": 66,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame only shows the steering wheel of a car, with no handbag visible."
+  },
+  {
+    "frame": "frame-0035.jpg",
+    "timeSeconds": 68,
+    "visibility": "absent",
+    "confidence": "high",
+    "reason": "The frame shows only the car's interior and a person's arm, with no visible handbag."
+  },
+  {
+    "frame": "frame-0036.jpg",
+    "timeSeconds": 70,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0037.jpg",
+    "timeSeconds": 72,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0038.jpg",
+    "timeSeconds": 74,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, hanging from the car's rearview mirror."
+  },
+  {
+    "frame": "frame-0039.jpg",
+    "timeSeconds": 76,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0040.jpg",
+    "timeSeconds": 78,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0041.jpg",
+    "timeSeconds": 80,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0042.jpg",
+    "timeSeconds": 82,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0043.jpg",
+    "timeSeconds": 84,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0044.jpg",
+    "timeSeconds": 86,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on the car seat."
+  },
+  {
+    "frame": "frame-0045.jpg",
+    "timeSeconds": 88,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0046.jpg",
+    "timeSeconds": 90,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car's headrest."
+  },
+  {
+    "frame": "frame-0047.jpg",
+    "timeSeconds": 92,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0048.jpg",
+    "timeSeconds": 94,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0049.jpg",
+    "timeSeconds": 96,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, with a hand holding the zipper."
+  },
+  {
+    "frame": "frame-0050.jpg",
+    "timeSeconds": 98,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, with its strap and brand logo clearly shown."
+  },
+  {
+    "frame": "frame-0051.jpg",
+    "timeSeconds": 100,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a person."
+  },
+  {
+    "frame": "frame-0052.jpg",
+    "timeSeconds": 102,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0053.jpg",
+    "timeSeconds": 104,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, being held by a hand."
+  },
+  {
+    "frame": "frame-0054.jpg",
+    "timeSeconds": 106,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a person's hand."
+  },
+  {
+    "frame": "frame-0055.jpg",
+    "timeSeconds": 108,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0056.jpg",
+    "timeSeconds": 110,
+    "visibility": "partial",
+    "confidence": "medium",
+    "reason": "Only part of the handbag is visible, and it is obstructed by the person's hand holding the strap."
+  },
+  {
+    "frame": "frame-0057.jpg",
+    "timeSeconds": 112,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0058.jpg",
+    "timeSeconds": 114,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0059.jpg",
+    "timeSeconds": 116,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The entire handbag is clearly visible, including its color and design."
+  },
+  {
+    "frame": "frame-0060.jpg",
+    "timeSeconds": 118,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0061.jpg",
+    "timeSeconds": 120,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, with its strap and buckle clearly shown."
+  },
+  {
+    "frame": "frame-0062.jpg",
+    "timeSeconds": 122,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0063.jpg",
+    "timeSeconds": 124,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0064.jpg",
+    "timeSeconds": 126,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0065.jpg",
+    "timeSeconds": 128,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0066.jpg",
+    "timeSeconds": 130,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0067.jpg",
+    "timeSeconds": 132,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0068.jpg",
+    "timeSeconds": 134,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame."
+  },
+  {
+    "frame": "frame-0069.jpg",
+    "timeSeconds": 136,
+    "visibility": "partial",
+    "confidence": "high",
+    "reason": "Only part of the handbag is visible, specifically the top edge and part of the side."
+  },
+  {
+    "frame": "frame-0070.jpg",
+    "timeSeconds": 138,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  },
+  {
+    "frame": "frame-0071.jpg",
+    "timeSeconds": 140,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0072.jpg",
+    "timeSeconds": 142,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0073.jpg",
+    "timeSeconds": 144,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a person's hand."
+  },
+  {
+    "frame": "frame-0074.jpg",
+    "timeSeconds": 146,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a person's arm."
+  },
+  {
+    "frame": "frame-0075.jpg",
+    "timeSeconds": 148,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0076.jpg",
+    "timeSeconds": 150,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on the car seat."
+  },
+  {
+    "frame": "frame-0077.jpg",
+    "timeSeconds": 152,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, open and resting on the car seat."
+  },
+  {
+    "frame": "frame-0078.jpg",
+    "timeSeconds": 154,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a person."
+  },
+  {
+    "frame": "frame-0079.jpg",
+    "timeSeconds": 156,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, held by a hand."
+  },
+  {
+    "frame": "frame-0080.jpg",
+    "timeSeconds": 158,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, resting on the car seat."
+  },
+  {
+    "frame": "frame-0081.jpg",
+    "timeSeconds": 160,
+    "visibility": "visible",
+    "confidence": "high",
+    "reason": "The burgundy/maroon handbag is clearly visible in the frame, occupying a significant portion of the image."
+  }
+]

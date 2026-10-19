@@ -1,0 +1,152 @@
+[
+  {
+    "id": 1,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 28.27
+  },
+  {
+    "id": 4,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 8.144,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 28.27
+  },
+  {
+    "id": 5,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 10.972,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 28.27
+  },
+  {
+    "id": 7,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 16.625,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 28.27
+  },
+  {
+    "id": 10,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 24.77,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 28.27
+  },
+  {
+    "id": 11,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 17.47
+  },
+  {
+    "id": 12,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 2.617,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 17.47
+  },
+  {
+    "id": 13,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 5.529,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 17.47
+  },
+  {
+    "id": 15,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 11.352,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 17.47
+  },
+  {
+    "id": 16,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 13.97,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 17.47
+  },
+  {
+    "id": 17,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 14.235
+  },
+  {
+    "id": 18,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 2.52,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 14.235
+  },
+  {
+    "id": 19,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 5.367,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 14.235
+  },
+  {
+    "id": 20,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 8.214,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 14.235
+  },
+  {
+    "id": 21,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 10.735,
+    "durationSeconds": 3.5,
+    "motionScore": 0,
+    "selectionScore": 1,
+    "sceneStartSeconds": 0,
+    "sceneEndSeconds": 14.235
+  }
+]

@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  buildFullNarration,
+  countWords,
+  parseAndValidateScript,
+  revisionInstructions,
+  spokenTextMatches,
+  wordAdjustmentFromMidpoint,
+  wordRange,
+} from "./script-validation.js";
+
+function words(count: number, prefix = "word"): string {
+  return Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`).join(
+    " ",
+  );
+}
+
+function validParts(rangeMin: number) {
+  const hook = `${words(8, "hook")} wait until you see this mug`;
+  const body = words(Math.max(rangeMin - countWords(hook) - 6, 8), "body");
+  const cta = "tap the shop bag if you want one";
+  return { hook, body, cta };
+}
+
+describe("wordRange", () => {
+  it("uses 160–175 WPM for a 20 second video", () => {
+    assert.deepEqual(wordRange(20), { min: 53, max: 58, midpoint: 56 });
+  });
+
+  it("uses a 70-word midpoint for a 25 second video", () => {
+    assert.deepEqual(wordRange(25), { min: 67, max: 73, midpoint: 70 });
+  });
+});
+
+describe("wordAdjustmentFromMidpoint", () => {
+  it("asks to add words when the draft is short of the midpoint", () => {
+    assert.deepEqual(wordAdjustmentFromMidpoint(44, 70), { add: 26, remove: 0 });
+  });
+
+  it("asks to remove words when the draft is over the midpoint", () => {
+    assert.deepEqual(wordAdjustmentFromMidpoint(79, 70), { add: 0, remove: 9 });
+  });
+});
+
+describe("revisionInstructions", () => {
+  const range = wordRange(25);
+
+  it("tells the model exactly how many words to add to reach the midpoint", () => {
+    const text = revisionInstructions(
+      ["Narration is too short: 44 words. Required range is 67–73 words."],
+      { hook: words(10, "hook"), body: words(24, "body"), cta: words(10, "cta") },
+      range,
+    );
+    assert.match(
+      text,
+      /Add exactly 26 words across hook, body, and cta so the assembled narration has 70 words/,
+    );
+    assert.match(text, /67–73/);
+    assert.match(text, /Previous script:/);
+  });
+
+  it("tells the model exactly how many words to remove to reach the midpoint", () => {
+    const text = revisionInstructions(
+      ["Narration is too long: 79 words. Required range is 67–73 words."],
+      { hook: words(20, "hook"), body: words(39, "body"), cta: words(20, "cta") },
+      range,
+    );
+    assert.match(
+      text,
+      /Remove exactly 9 words from hook, body, and cta so the assembled narration has 70 words/,
+    );
+  });
+});
+
+describe("buildFullNarration", () => {
+  it("joins hook, body, and cta with single spaces", () => {
+    assert.equal(
+      buildFullNarration("  Wait this mug. ", "Leak-proof lid.", " Tap the shop bag. "),
+      "Wait this mug. Leak-proof lid. Tap the shop bag.",
+    );
+  });
+});
+
+describe("spokenTextMatches", () => {
+  it("ignores insignificant punctuation and whitespace", () => {
+    assert.equal(
+      spokenTextMatches(
+        "Wait, this mug? Leak-proof lid. Tap the shop bag!",
+        "Wait this mug leak-proof lid tap the shop bag",
+      ),
+      true,
+    );
+  });
+
+  it("ignores extra commas, quotes, and line breaks without changing words", () => {
+    assert.equal(
+      spokenTextMatches(
+        "Don't skip this.\n\"Keeps drinks hot 6 hours,\" she said.",
+        "don't skip this keeps drinks hot 6 hours she said",
+      ),
+      true,
+    );
+  });
+
+  it("rejects different wording", () => {
+    assert.equal(
+      spokenTextMatches("wait until you see this mug", "check out this bottle"),
+      false,
+    );
+  });
+
+  it("rejects different word order", () => {
+    assert.equal(
+      spokenTextMatches("leak-proof lid keeps drinks hot", "keeps drinks hot leak-proof lid"),
+      false,
+    );
+  });
+});
+
+describe("parseAndValidateScript", () => {
+  const range = wordRange(20);
+
+  it("fails when narration is too short", () => {
+    const hook = "wait this mug";
+    const body = "leak-proof lid";
+    const cta = "tap the shop bag";
+    const result = parseAndValidateScript(
+      {
+        coverTitle: "Travel mug",
+        description: "Leak-proof lid.",
+        hashtags: ["#mug", "#tiktokshop", "#travel", "#home", "#daily"],
+        hook,
+        body,
+        cta,
+      },
+      range,
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.ok(result.issues.some((issue) => issue.includes("too short")));
+      assert.ok(result.issues.some((issue) => issue.includes("53–58")));
+    }
+  });
+
+  it("fails when narration is too long", () => {
+    const hook = words(20, "hook");
+    const body = words(40, "body");
+    const cta = words(20, "cta");
+    const result = parseAndValidateScript(
+      {
+        coverTitle: "Travel mug",
+        description: "Leak-proof lid.",
+        hashtags: ["#mug", "#tiktokshop", "#travel", "#home", "#daily"],
+        hook,
+        body,
+        cta,
+      },
+      range,
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.ok(result.issues.some((issue) => issue.includes("too long")));
+      assert.ok(result.issues.some((issue) => issue.includes("53–58")));
+    }
+  });
+
+  it("fails when required fields are missing", () => {
+    const result = parseAndValidateScript({}, range);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.ok(result.issues.some((issue) => issue.includes("coverTitle")));
+      assert.ok(result.issues.some((issue) => issue.includes("description")));
+      assert.ok(result.issues.some((issue) => issue.includes("hook")));
+      assert.ok(result.issues.some((issue) => issue.includes("body")));
+      assert.ok(result.issues.some((issue) => issue.includes("cta")));
+      assert.ok(!result.issues.some((issue) => issue.includes("fullNarration")));
+      assert.ok(result.issues.some((issue) => issue.includes("hashtags")));
+    }
+  });
+
+  it("fails when hashtag count is not 5", () => {
+    const parts = validParts(range.min);
+    const result = parseAndValidateScript(
+      {
+        coverTitle: "Travel mug",
+        description: "Leak-proof lid.",
+        hashtags: ["#mug", "#tiktokshop"],
+        ...parts,
+      },
+      range,
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.ok(result.issues.some((issue) => issue.includes("exactly 5")));
+    }
+  });
+
+  it("constructs fullNarration from hook, body, and cta when the model omits it", () => {
+    const parts = validParts(range.min);
+    const result = parseAndValidateScript(
+      {
+        coverTitle: "Travel mug",
+        description: "Leak-proof lid.",
+        hashtags: ["#mug", "#tiktokshop", "#travel", "#home", "#daily"],
+        hook: parts.hook,
+        body: parts.body,
+        cta: parts.cta,
+      },
+      range,
+    );
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(
+        result.script.fullNarration,
+        buildFullNarration(parts.hook, parts.body, parts.cta),
+      );
+      assert.equal(
+        result.wordCount,
+        countWords(result.script.fullNarration),
+      );
+    }
+  });
+
+  it("ignores a model-supplied fullNarration and uses the constructed text", () => {
+    const parts = validParts(range.min);
+    const result = parseAndValidateScript(
+      {
+        coverTitle: "Travel mug",
+        description: "Leak-proof lid.",
+        hashtags: ["#mug", "#tiktokshop", "#travel", "#home", "#daily"],
+        hook: parts.hook,
+        body: parts.body,
+        cta: parts.cta,
+        fullNarration: "this should be ignored completely",
+      },
+      range,
+    );
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(
+        result.script.fullNarration,
+        buildFullNarration(parts.hook, parts.body, parts.cta),
+      );
+      assert.notEqual(result.script.fullNarration, "this should be ignored completely");
+    }
+  });
+
+  it("accepts a successful in-range script", () => {
+    const parts = validParts(range.min);
+    const result = parseAndValidateScript(
+      {
+        coverTitle: "Travel mug",
+        description: "Leak-proof lid, keeps drinks hot 6 hours.",
+        hashtags: ["#mug", "#tiktokshop", "#travel", "#home", "#daily"],
+        ...parts,
+      },
+      range,
+    );
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.ok(result.wordCount >= range.min && result.wordCount <= range.max);
+      assert.equal(result.script.hashtags.length, 5);
+    }
+  });
+});

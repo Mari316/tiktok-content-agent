@@ -1,0 +1,57 @@
+
+{
+  "project": {
+    "id": "tote-bag-demo",
+    "name": "TikTok Shop Product Video"
+  },
+  "product": {
+    "name": "Laptop Tote Bag",
+    "description": "Burgundy laptop tote bag",
+    "features": [],
+    "targetAudience": "TikTok Shop shoppers"
+  },
+  "media": {
+    "sourceVideos": [
+      "videos/raw/tote-bag.mp4",
+      "videos/raw/tote-bag-long.mp4"
+    ],
+    "scriptFile": "scripts/tote-bag-fewshot.json",
+    "voiceFile": "scripts/tote-bag-final.wav",
+    "outputVideo": "videos/output/final.mp4"
+  },
+  "models": {
+    "text": "qwen2.5:7b",
+    "vision": "qwen2.5vl:3b",
+    "ollamaUrl": "http://127.0.0.1:11434"
+  },
+  "voice": {
+    "provider": "kokoro",
+    "voiceId": "af_heart",
+    "speed": 0.9
+  },
+  "editing": {
+    "format": "9:16",
+    "resolution": {
+      "width": 1080,
+      "height": 1920
+    },
+    "targetDurationSeconds": 25,
+    "clipDurationSeconds": {
+      "min": 1,
+      "max": 4
+    },
+    "playbackSpeed": {
+      "normal": 1,
+      "minimum": 0.85,
+      "maximum": 1
+    },
+    "requireProductVisible": true,
+    "avoidRepeatedShots": true,
+    "matchVisualsToNarration": true
+  },
+  "paths": {
+    "framesDirectory": "videos/frames",
+    "analysisDirectory": "videos/analysis",
+    "outputDirectory": "videos/output"
+  }
+}

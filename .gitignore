@@ -1,0 +1,32 @@
+node_modules/
+dist/
+
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Source videos and generated media (large files)
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.m4v
+*.wav
+*.aiff
+*.mp3
+videos/frames/
+products/*/frames/
+
+# Temporary files from script generation
+*.working.json
+*.working.wav
+
+# Archives, system files, logs
+*.zip
+.DS_Store
+*.log
+
+# Secrets
+.env
+.env.*

@@ -1,0 +1,28 @@
+{
+  "sourceVideo": "videos/raw/tote-bag.mp4",
+  "audioFile": "scripts/tote-bag-final.wav",
+  "totalDurationSeconds": 20.5,
+  "segments": [
+    {
+      "narration": "Work got busy, but your bag doesn’t have to.",
+      "startSeconds": 0,
+      "durationSeconds": 3.4166666666666665,
+      "sourceStartSeconds": 0,
+      "reason": "The maroon-colored tote bag with black strap and gold accents visually aligns with the narrative of a busy work environment while keeping the essentials organized."
+    },
+    {
+      "narration": "This large laptop tote is perfect for all your work essentials. Spacious interior fits your laptop and everyday stuff. Structured design keeps everything organized. Burgundy color with black handles adds a touch of class.",
+      "startSeconds": 3.4166666666666665,
+      "durationSeconds": 12.907407407407408,
+      "sourceStartSeconds": 14,
+      "reason": "This close-up of a hand holding and interacting with the bag demonstrates its spacious interior and organizational features, matching the body text."
+    },
+    {
+      "narration": "Tap the shop bag to pick up your new organizer now.",
+      "startSeconds": 16.324074074074076,
+      "durationSeconds": 4.175925925925924,
+      "sourceStartSeconds": 16,
+      "reason": "The close-up of the maroon and black leather bag with a highlighted strap effectively calls to action by drawing attention to the product."
+    }
+  ]
+}

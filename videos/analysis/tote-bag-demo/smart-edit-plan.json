@@ -1,0 +1,114 @@
+{
+  "audioFile": "scripts/tote-bag-final.wav",
+  "totalDurationSeconds": 20.525,
+  "clips": [
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 4,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is seen opening the zipper of a burgundy handbag.",
+      "narration": "Work got busy, but your bag doesn’t have to."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 84,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "The handbag is hanging from the car door handle.",
+      "narration": "Work got busy, but your bag doesn’t have to."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 44,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "The handbag is being held and adjusted by a hand, showcasing its interior and exterior details.",
+      "narration": "This large laptop tote is perfect for all your work essentials."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 90,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is holding a burgundy handbag with a black strap, displaying its interior and exterior.",
+      "narration": "This large laptop tote is perfect for all your work essentials."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 32,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is seen opening the zipper of a burgundy handbag, revealing its interior.",
+      "narration": "Spacious interior fits your laptop and everyday stuff."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 130,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "The handbag is placed on the car seat, with its strap hanging over the edge.",
+      "narration": "Spacious interior fits your laptop and everyday stuff."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 48,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is holding the handle of a burgundy handbag, showcasing its tassel details.",
+      "narration": "Structured design keeps everything organized."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 118,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is holding a burgundy handbag with a black strap, showcasing its design and features.",
+      "narration": "Burgundy color with black handles adds a touch of class."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 12,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is seen opening a burgundy handbag zipper.",
+      "narration": "Burgundy color with black handles adds a touch of class."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 148,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is holding a small, brown and beige Gucci wallet, showing its details.",
+      "narration": "Burgundy color with black handles adds a touch of class."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 142,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "The handbag is being held up by a hand, showcasing its design and details.",
+      "narration": "Tap the shop bag to pick up your new organizer now."
+    },
+    {
+      "sourceVideo": "videos/raw/tote-bag-long.mp4",
+      "sourceStartSeconds": 158,
+      "durationSeconds": 1.7104166666666665,
+      "outputDurationSeconds": 1.7104166666666665,
+      "playbackSpeed": 1,
+      "action": "A hand is seen adjusting the straps of a burgundy handbag placed on the car seat.",
+      "narration": "Tap the shop bag to pick up your new organizer now."
+    }
+  ]
+}

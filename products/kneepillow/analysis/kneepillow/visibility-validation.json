@@ -1,0 +1,407 @@
+[
+  {
+    "id": 1,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 8.144,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "partial",
+        "confidence": "medium",
+        "reason": "The knee pillow is not clearly identifiable and is only partially visible in the frame."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "partial",
+        "confidence": "medium",
+        "reason": "The knee pillow is not clearly identifiable and is only partially visible in the frame."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 10.972,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 16.625,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "sourceVideo": "products/kneepillow/videos/IMG_1691.MOV",
+    "startSeconds": 24.77,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 2.617,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 5.529,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 11.352,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "sourceVideo": "products/kneepillow/videos/IMG_1692.MOV",
+    "startSeconds": 13.97,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 0,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly visible and occupies a significant portion of the frame, making it the main focus of the image."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 2.52,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "partial",
+        "confidence": "medium",
+        "reason": "The knee pillow is not clearly identifiable and is only partially visible in the frame."
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 5.367,
+    "durationSeconds": 3.5,
+    "approved": false,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "absent",
+        "confidence": "high",
+        "reason": "The target product (Knee Pillow) is not visible in the image."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "absent",
+        "confidence": "high",
+        "reason": "The target product (Knee Pillow) is not visible in the image."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "partial",
+        "confidence": "medium",
+        "reason": "The knee pillow is not clearly identifiable and is only partially visible in the frame."
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 8.214,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "partial",
+        "confidence": "medium",
+        "reason": "The knee pillow is not clearly identifiable and is only partially visible in the frame."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "absent",
+        "confidence": "high",
+        "reason": "The target product (Knee Pillow) is not visible in the image."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "sourceVideo": "products/kneepillow/videos/IMG_1693.MOV",
+    "startSeconds": 10.735,
+    "durationSeconds": 3.5,
+    "approved": true,
+    "checks": [
+      {
+        "offsetSeconds": 0.35000000000000003,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 1.75,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      },
+      {
+        "offsetSeconds": 3.15,
+        "visibility": "full",
+        "confidence": "high",
+        "reason": "The knee pillow is clearly identifiable and almost completely inside the frame, with its main body visible."
+      }
+    ]
+  }
+]

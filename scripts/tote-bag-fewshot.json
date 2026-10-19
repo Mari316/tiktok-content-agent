@@ -1,0 +1,39 @@
+{
+  "productName": "Large Laptop Tote Bag",
+  "features": [
+    "spacious interior",
+    "fits a laptop and everyday essentials",
+    "structured design",
+    "burgundy color",
+    "black handles"
+  ],
+  "targetDurationSeconds": 25,
+  "speakingPaceWpm": {
+    "min": 120,
+    "max": 168
+  },
+  "targetWordCount": {
+    "min": 50,
+    "max": 70,
+    "midpoint": 60
+  },
+  "wordCount": 54,
+  "attempts": 2,
+  "model": "qwen2.5:7b",
+  "createdAt": "2026-10-12T00:12:19.464Z",
+  "coverTitle": "Burgundy Laptop Tote",
+  "description": "Spacious bag fits laptop and essentials. Structured design. Burgundy color, black handles.",
+  "hashtags": [
+    "#laptopbag",
+    "#spacious",
+    "#structureddesign",
+    "#burgundy",
+    "#blackhandles"
+  ],
+  "script": {
+    "hook": "Work got busy, but your bag doesn’t have to.",
+    "body": "This large laptop tote is perfect for all your work essentials. Spacious interior fits your laptop and everyday stuff. Structured design keeps everything organized. Burgundy color with black handles adds a touch of class.",
+    "cta": "Tap the shop bag to pick up your new organizer now.",
+    "fullNarration": "Work got busy, but your bag doesn’t have to. This large laptop tote is perfect for all your work essentials. Spacious interior fits your laptop and everyday stuff. Structured design keeps everything organized. Burgundy color with black handles adds a touch of class. Tap the shop bag to pick up your new organizer now."
+  }
+}
