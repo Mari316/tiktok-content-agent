@@ -1,0 +1,53 @@
+{
+  "productName": "Moroccanoil Lumière du Jour Eau de Parfum",
+  "features": [
+    "Brand: Moroccanoil",
+    "Category: Floral perfume",
+    "Fragrance concentration: Eau de Parfum",
+    "Lumière du Jour is a floral fragrance from Moroccanoil's Signature Collection, inspired by a Mediterranean dawn. It combines lush fig leaf and sun-warmed jasmine with soft blonde woods and luminous musks.",
+    "Fragrance notes:",
+    "Top: Rock salt, fig leaf, juniper",
+    "Middle: Orange flower, jasmine buds, tuberose",
+    "Base: White amber, luminous musks, blonde woods",
+    "Content requirements:",
+    "Create a natural, engaging English TikTok Shop promotional script.",
+    "Use a strong conversational hook.",
+    "Describe the fragrance using only the supplied product information.",
+    "Do not invent prices, discounts, performance claims, or product features.",
+    "End with a natural TikTok Shop call to action."
+  ],
+  "targetDurationSeconds": 25,
+  "speakingPaceWpm": {
+    "min": 154,
+    "max": 173
+  },
+  "targetWordCount": {
+    "min": 63,
+    "max": 65,
+    "midpoint": 64
+  },
+  "wordCount": 57,
+  "attempts": 1,
+  "model": "qwen2.5:7b",
+  "createdAt": "2026-10-19T02:18:03.635Z",
+  "coverTitle": "Mediterranean Dawn in a Bottle",
+  "description": "Add a touch of sunshine to your day with Moroccanoil's Lumière du Jour Eau de Parfum.",
+  "hashtags": [
+    "#Moroccanoil",
+    "#FloralPerfume",
+    "#MorningBreeze",
+    "#SunKissedScent",
+    "#SignatureCollection"
+  ],
+  "script": {
+    "hook": "Ever smelled a Mediterranean dawn? This fragrance captures it perfectly.",
+    "body": "Lumière du Jour is a floral eau de parfum. It starts with notes of rock salt and fig leaf, then blends into orange flower, jasmine, and tuberose. Base notes include white amber and luminous musks.",
+    "cta": "Try it for a morning of luxury, in the orange cart below!",
+    "fullNarration": "Ever smelled a Mediterranean dawn? This fragrance captures it perfectly. Lumière du Jour is a floral eau de parfum. It starts with notes of rock salt and fig leaf, then blends into orange flower, jasmine, and tuberose. Base notes include white amber and luminous musks. Try it for a morning of luxury, in the orange cart below!",
+    "ttsNarration": "Ever smelled a Mediterranean dawn? This fragrance captures it perfectly. Lumière du Jour is a floral eau de parfum. It starts with notes of rock salt and fig leaf, then blends into orange flower, jasmine, and tuberose. Base notes include white amber and luminous musks. Try it for a morning of luxury... in the orange cart below!"
+  },
+  "mode": "rewrite",
+  "sourceScript": "products/moroccanoil/output/script.json",
+  "similarityToSource": 0.491,
+  "actualVoiceDurationSeconds": 23.15
+}

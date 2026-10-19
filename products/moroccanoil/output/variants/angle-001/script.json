@@ -1,0 +1,57 @@
+{
+  "productName": "Moroccanoil Lumière du Jour Eau de Parfum",
+  "features": [
+    "Brand: Moroccanoil",
+    "Category: Floral perfume",
+    "Fragrance concentration: Eau de Parfum",
+    "Lumière du Jour is a floral fragrance from Moroccanoil's Signature Collection, inspired by a Mediterranean dawn. It combines lush fig leaf and sun-warmed jasmine with soft blonde woods and luminous musks.",
+    "Fragrance notes:",
+    "Top: Rock salt, fig leaf, juniper",
+    "Middle: Orange flower, jasmine buds, tuberose",
+    "Base: White amber, luminous musks, blonde woods",
+    "Content requirements:",
+    "Create a natural, engaging English TikTok Shop promotional script.",
+    "Use a strong conversational hook.",
+    "Describe the fragrance using only the supplied product information.",
+    "Do not invent prices, discounts, performance claims, or product features.",
+    "End with a natural TikTok Shop call to action."
+  ],
+  "targetDurationSeconds": 25,
+  "speakingPaceWpm": {
+    "min": 154,
+    "max": 173
+  },
+  "targetWordCount": {
+    "min": 63,
+    "max": 65,
+    "midpoint": 64
+  },
+  "wordCount": 69,
+  "attempts": 2,
+  "model": "qwen2.5:7b",
+  "createdAt": "2026-10-19T02:31:09.310Z",
+  "coverTitle": "Discover the scent of a Mediterranean dawn",
+  "description": "Add a touch of luxury to your morning routine with Moroccanoil's Lumière du Jour Eau de Parfum.",
+  "hashtags": [
+    "#Moroccanoil",
+    "#FloralPerfume",
+    "#MediterraneanDawn",
+    "#MorningLuxury",
+    "#Fragrance"
+  ],
+  "script": {
+    "hook": "Take a closer look at the top note—rock salt and fig leaf.",
+    "body": "These notes create a fresh, natural aroma that sets the stage. Followed by orange flower, jasmine buds, and tuberose, the middle notes make a lush, floral bouquet. Finally, the base notes of white amber, luminous musks, and blonde woods bring a warm, sensual finish.",
+    "cta": "Try it for a morning of luxury, in the orange cart below!",
+    "fullNarration": "Take a closer look at the top note—rock salt and fig leaf. These notes create a fresh, natural aroma that sets the stage. Followed by orange flower, jasmine buds, and tuberose, the middle notes make a lush, floral bouquet. Finally, the base notes of white amber, luminous musks, and blonde woods bring a warm, sensual finish. Try it for a morning of luxury, in the orange cart below!",
+    "ttsNarration": "Take a closer look at the top note—rock salt and fig leaf. These notes create a fresh, natural aroma that sets the stage. Followed by orange flower, jasmine buds, and tuberose, the middle notes make a lush, floral bouquet. Finally, the base notes of white amber, luminous musks, and blonde woods bring a warm, sensual finish. Try it for a morning of luxury, in the orange cart below!"
+  },
+  "mode": "new-angle",
+  "hookStyle": "a short invitation to look closely at one real detail (do not copy example wording)",
+  "earlierScripts": [
+    "products/moroccanoil/output/script.json",
+    "products/moroccanoil/output/variants/rewrite-001/script.json"
+  ],
+  "similarityToSource": 0.209,
+  "actualVoiceDurationSeconds": 25.725
+}
