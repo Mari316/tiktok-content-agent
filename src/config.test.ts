@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { loadConfig } from "./config.js";
+
+const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE"] as const;
+const saved: Record<string, string | undefined> = {};
+let configPath: string;
+
+beforeEach(() => {
+  for (const key of ENV_KEYS) {
+    saved[key] = process.env[key];
+    delete process.env[key];
+  }
+  const root = mkdtempSync(path.join(os.tmpdir(), "config-test-"));
+  cpSync(path.resolve("project.config.json"), path.join(root, "project.config.json"));
+  mkdirSync(path.join(root, "products", "demo", "videos"), { recursive: true });
+  writeFileSync(path.join(root, "products", "demo", "product.txt"), "Product name: Demo\n- a thing\n");
+  writeFileSync(path.join(root, "products", "demo", "videos", "a.mp4"), "");
+  configPath = path.join(root, "project.config.json");
+});
+
+afterEach(() => {
+  for (const key of ENV_KEYS) {
+    if (saved[key] === undefined) delete process.env[key];
+    else process.env[key] = saved[key];
+  }
+});
+
+describe("loadConfig without VARIANT (existing behavior)", () => {
+  it("keeps the main product paths unchanged", () => {
+    process.env.PRODUCT_ID = "demo";
+    const { media, run } = loadConfig(configPath);
+    assert.equal(media.scriptFile, "products/demo/output/script.json");
+    assert.equal(media.voiceFile, "products/demo/output/voice.wav");
+    assert.equal(media.outputVideo, "products/demo/output/final.mp4");
+    assert.equal(media.planFile, "products/demo/analysis/demo/smart-edit-plan.json");
+    assert.deepEqual(run, { scriptMode: "new", videoMode: "voiceover", variant: undefined });
+  });
+
+  it("plan path matches the path planner and renderer build themselves", () => {
+    process.env.PRODUCT_ID = "demo";
+    const config = loadConfig(configPath);
+    assert.equal(
+      config.media.planFile,
+      path.join(config.paths.analysisDirectory, config.project.id, "smart-edit-plan.json"),
+    );
+  });
+
+  it("legacy mode (no PRODUCT_ID) still gets a plan path", () => {
+    const config = loadConfig(configPath);
+    assert.equal(
+      config.media.planFile,
+      path.join(config.paths.analysisDirectory, config.project.id, "smart-edit-plan.json"),
+    );
+    assert.equal(config.media.scriptFile, "scripts/tote-bag-fewshot.json");
+  });
+});
+
+describe("loadConfig with VARIANT", () => {
+  it("moves every output into the variant folder, keeps inputs shared", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VARIANT = "rewrite-001";
+    const config = loadConfig(configPath);
+    const dir = "products/demo/output/variants/rewrite-001";
+    assert.equal(config.media.scriptFile, `${dir}/script.json`);
+    assert.equal(config.media.voiceFile, `${dir}/voice.wav`);
+    assert.equal(config.media.outputVideo, `${dir}/final.mp4`);
+    assert.equal(config.media.planFile, `${dir}/smart-edit-plan.json`);
+    assert.equal(config.paths.analysisDirectory, "products/demo/analysis");
+    assert.equal(config.run.variant, "rewrite-001");
+  });
+
+  it("allows the default modes with a variant", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VARIANT = "test-1";
+    process.env.SCRIPT_MODE = "new";
+    assert.equal(loadConfig(configPath).run.scriptMode, "new");
+  });
+
+  it("rejects unsafe variant names", () => {
+    process.env.PRODUCT_ID = "demo";
+    for (const bad of ["../x", "a/b", "a b", "x.y"]) {
+      process.env.VARIANT = bad;
+      assert.throws(() => loadConfig(configPath), /Invalid VARIANT/);
+    }
+  });
+
+  it("requires PRODUCT_ID", () => {
+    process.env.VARIANT = "rewrite-001";
+    assert.throws(() => loadConfig(configPath), /requires PRODUCT_ID/);
+  });
+});
+
+describe("modes are independent of paths", () => {
+  it("SCRIPT_MODE does not change paths: only VARIANT does", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VARIANT = "v1";
+    const plain = loadConfig(configPath).media;
+    process.env.SCRIPT_MODE = "new-angle";
+    const withMode = loadConfig(configPath);
+    assert.deepEqual(withMode.media, plain);
+    assert.equal(withMode.run.scriptMode, "new-angle");
+  });
+
+  it("refuses non-default modes without a variant", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.SCRIPT_MODE = "rewrite";
+    assert.throws(() => loadConfig(configPath), /requires VARIANT/);
+    delete process.env.SCRIPT_MODE;
+    process.env.VIDEO_MODE = "music-only";
+    assert.throws(() => loadConfig(configPath), /requires VARIANT/);
+  });
+
+  it("accepts music-only with a variant", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VARIANT = "music-001";
+    process.env.VIDEO_MODE = "music-only";
+    assert.equal(loadConfig(configPath).run.videoMode, "music-only");
+  });
+
+  it("rejects unknown mode values", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VARIANT = "v1";
+    process.env.SCRIPT_MODE = "remix";
+    assert.throws(() => loadConfig(configPath), /Invalid SCRIPT_MODE/);
+    delete process.env.SCRIPT_MODE;
+    process.env.VIDEO_MODE = "music";
+    assert.throws(() => loadConfig(configPath), /Invalid VIDEO_MODE/);
+  });
+});

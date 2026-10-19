@@ -2,6 +2,16 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+export type ScriptMode = "new" | "rewrite" | "new-angle";
+export type VideoMode = "voiceover" | "music-only";
+
+export type RunSettings = {
+  scriptMode: ScriptMode;
+  videoMode: VideoMode;
+  // Output variant name. Only VARIANT decides where variant files go.
+  variant?: string;
+};
+
 export type ProjectConfig = {
   project: {
     id: string;
@@ -18,7 +28,10 @@ export type ProjectConfig = {
     scriptFile: string;
     voiceFile: string;
     outputVideo: string;
+    // Edit plan location (config only for now; planner/render still use their own path).
+    planFile: string;
   };
+  run: RunSettings;
   models: {
     text: string;
     vision: string;
@@ -68,6 +81,44 @@ function selectedProduct(): string | undefined {
   return product;
 }
 
+const SCRIPT_MODES: ScriptMode[] = ["new", "rewrite", "new-angle"];
+const VIDEO_MODES: VideoMode[] = ["voiceover", "music-only"];
+
+function selectedRunSettings(productId: string | undefined): RunSettings {
+  const rawScript = process.env.SCRIPT_MODE?.trim() || "new";
+  const rawVideo = process.env.VIDEO_MODE?.trim() || "voiceover";
+  const variant = process.env.VARIANT?.trim() || undefined;
+
+  if (!SCRIPT_MODES.includes(rawScript as ScriptMode)) {
+    throw new Error(`Invalid SCRIPT_MODE: ${rawScript} (allowed: ${SCRIPT_MODES.join(", ")})`);
+  }
+  if (!VIDEO_MODES.includes(rawVideo as VideoMode)) {
+    throw new Error(`Invalid VIDEO_MODE: ${rawVideo} (allowed: ${VIDEO_MODES.join(", ")})`);
+  }
+  const scriptMode = rawScript as ScriptMode;
+  const videoMode = rawVideo as VideoMode;
+
+  if (variant !== undefined) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(variant)) {
+      throw new Error(`Invalid VARIANT: ${variant}`);
+    }
+    if (!productId) {
+      throw new Error("VARIANT requires PRODUCT_ID");
+    }
+  }
+
+  // Modes never choose paths themselves; they only refuse to run without a
+  // variant, so they cannot overwrite the main script, voice or edit plan.
+  if (scriptMode !== "new" && !variant) {
+    throw new Error(`SCRIPT_MODE=${scriptMode} requires VARIANT (the main script must not be overwritten)`);
+  }
+  if (videoMode !== "voiceover" && !variant) {
+    throw new Error(`VIDEO_MODE=${videoMode} requires VARIANT (the main edit plan must not be overwritten)`);
+  }
+
+  return { scriptMode, videoMode, variant };
+}
+
 export function loadConfig(
   configPath = "project.config.json"
 ): ProjectConfig {
@@ -78,6 +129,7 @@ export function loadConfig(
   ) as ProjectConfig;
 
   const productId = selectedProduct();
+  const run = selectedRunSettings(productId);
 
   if (productId) {
     const productDirectory = path.resolve(
@@ -150,7 +202,8 @@ export function loadConfig(
       sourceVideos: videos,
       scriptFile: `products/${productId}/output/script.json`,
       voiceFile: `products/${productId}/output/voice.wav`,
-      outputVideo: `products/${productId}/output/final.mp4`
+      outputVideo: `products/${productId}/output/final.mp4`,
+      planFile: `products/${productId}/analysis/${productId}/smart-edit-plan.json`
     };
 
     config.paths = {
@@ -158,7 +211,24 @@ export function loadConfig(
       analysisDirectory: `products/${productId}/analysis`,
       outputDirectory: `products/${productId}/output`
     };
+
+    // A variant gets its own folder for everything it produces. Inputs
+    // (candidates, action analysis) stay shared with the main product.
+    if (run.variant) {
+      const variantDirectory = `products/${productId}/output/variants/${run.variant}`;
+      config.media.scriptFile = `${variantDirectory}/script.json`;
+      config.media.voiceFile = `${variantDirectory}/voice.wav`;
+      config.media.outputVideo = `${variantDirectory}/final.mp4`;
+      config.media.planFile = `${variantDirectory}/smart-edit-plan.json`;
+    }
   }
+
+  config.run = run;
+  config.media.planFile ??= path.join(
+    config.paths.analysisDirectory,
+    config.project.id,
+    "smart-edit-plan.json"
+  );
 
   if (!config.project?.id?.trim()) {
     throw new Error("Missing project.id");
