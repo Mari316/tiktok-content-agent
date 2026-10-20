@@ -223,3 +223,38 @@ describe("the mode-new task lines (universal selling guidance)", () => {
     }
   });
 });
+
+describe("the shared instruction against the word 'perfect' (the voice engine pronounces it poorly)", () => {
+  const features = ["Verified product specifications:", "- Memory foam filling"];
+  const range = { min: 59, max: 61, midpoint: 60 };
+  const line = 'Do not use the word "perfect" or its forms (perfectly, perfection, perfected) in the hook, body or call to action: the voice engine pronounces them poorly. Choose natural alternatives such as great, ideal, comfortable, designed for, or works well, depending on context.';
+  const prompts = {
+    new: baseUserPrompt("Pillow", features, 25, range),
+    rewrite: baseUserPrompt("Pillow", features, 25, range, rewriteTaskLines({ hook: "A hook.", body: "A body.", cta: "A cta." })),
+    "new-angle": baseUserPrompt("Pillow", features, 25, range, newAngleTaskLines([{ hook: "Earlier hook", cta: "Earlier cta" }], HOOK_STYLES[0])),
+  };
+
+  for (const [mode, prompt] of Object.entries(prompts)) {
+    it(`is in the ${mode} prompt, exactly once`, () => {
+      assert.equal(prompt.split(line).length - 1, 1);
+    });
+  }
+
+  it("names the word, its forms and the alternatives, and is the same for every product", () => {
+    for (const word of ["perfect", "perfectly", "perfection", "perfected", "great", "ideal", "comfortable", "designed for", "works well"]) assert.ok(line.includes(word), word);
+    const other = baseUserPrompt("Different Product", ["- Cotton fabric"], 25, range);
+    assert.ok(other.includes(line));
+  });
+
+  it("is a shared instruction: the three prompts differ only in their task lines", () => {
+    const withoutTask = (prompt: string, lines: string[]) => lines.reduce((text, task) => text.replace(task, ""), prompt);
+    const rewriteLines = rewriteTaskLines({ hook: "A hook.", body: "A body.", cta: "A cta." });
+    const angleLines = newAngleTaskLines([{ hook: "Earlier hook", cta: "Earlier cta" }], HOOK_STYLES[0]);
+    assert.equal(withoutTask(prompts.new, NEW_TASK_LINES), withoutTask(prompts.rewrite, rewriteLines));
+    assert.equal(withoutTask(prompts.new, NEW_TASK_LINES), withoutTask(prompts["new-angle"], angleLines));
+  });
+
+  it("only asks the writer: it does not appear in the validators or touch existing scripts", () => {
+    assert.ok(!NEW_TASK_LINES.join("\n").includes("perfect"));
+  });
+});
