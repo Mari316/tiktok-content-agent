@@ -11,6 +11,7 @@ import {
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
 } from "./script-validation.js";
+import { validateProductClaims } from "./claim-validation.js";
 import { timingsForNarration, type VoiceTimings } from "./voice-timings.js";
 import type { VoiceJoin } from "./config.js";
 import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
@@ -335,26 +336,9 @@ async function prepareTtsNarration(fullNarration: string): Promise<string> {
 // ---------------------------------------------------------------------------
 // Claim safety gate
 // ---------------------------------------------------------------------------
-// Lightweight regex gate: blocks only clear, high-risk medical marketing promises.
-// No second LLM reviewer (subjective "implied benefit" judgments rejected ordinary
-// product descriptions). Hashtags are intentionally never examined here.
-function validateProductClaims(script: ModelScript): string[] {
-  const text = [script.coverTitle, script.description, script.hook, script.body, script.cta].join("\n");
-  const criticalPatterns: Array<[RegExp, string]> = [
-    [/\b(?:cure|cures|cured|curing|treat|treats|treated|treating|heal|heals|healed|healing|prevent|prevents|prevented|preventing)\b[^.!?\n]{0,70}\b(?:arthritis|sciatica|disease|illness|condition|infection|injury|inflammation|symptoms?|chronic pain)\b/i, "Explicit disease or medical-condition treatment/prevention promise"],
-    [/\b(?:reliev(?:e|es|ed|ing)|eliminat(?:e|es|ed|ing)|alleviat(?:e|es|ed|ing)|cure[sd]?|get rid of|say goodbye to|pain[- ]?free|stop|stops|end|ends)\b[^.!?\n]{0,65}\b(?:pain|aches?|soreness|sciatica|arthritis|symptoms?)\b/i, "Explicit pain or symptom relief promise"],
-    [/\b(?:pain|aches?|soreness|sciatica|arthritis|symptoms?)\b[^.!?\n]{0,45}\b(?:gone|disappear|disappears|cured|eliminated|relieved)\b/i, "Explicit promise that pain or symptoms disappear"],
-    [/\b(?:guaranteed|guarantees|clinically proven|medically approved|doctor[- ]recommended|fda[- ]approved)\b[^.!?\n]{0,70}\b(?:treatment|healing|pain|recovery|sleep|medical|therapy|health|results?)\b/i, "Unsupported medical guarantee or clinical endorsement"],
-    [/\b(?:recover|recovers|recovery|rehabilitation|rehab)\b[^.!?\n]{0,45}\b(?:surgery|surgical|injury|operation)\b/i, "Explicit surgical or injury recovery promise"],
-  ];
-
-  const issues: string[] = [];
-  for (const [pattern, reason] of criticalPatterns) {
-    const match = text.match(pattern);
-    if (match) issues.push(`${reason} (matched: "${match[0].trim()}")`);
-  }
-  return issues;
-}
+// The gate itself lives in claim-validation.ts (pure, no AI): explicit medical promises, and prevention
+// claims, guarantees and cause-and-effect links that the product facts do not make. Hashtags are intentionally
+// never examined. No second LLM reviewer (subjective "implied benefit" judgments rejected ordinary descriptions).
 
 // ---------------------------------------------------------------------------
 // Script generation
@@ -394,7 +378,7 @@ async function generateValidScript(
 
       // Try to keep a usable candidate even though the word count is off.
       const lenient = parseAndValidateScript(raw, lenientRange);
-      if (lenient.ok && validateProductClaims(lenient.script).length === 0) {
+      if (lenient.ok && validateProductClaims(lenient.script, factualDetails).length === 0) {
         const distance = Math.abs(lenient.wordCount - range.midpoint);
         const bestDistance = fallback ? Math.abs(fallback.wordCount - range.midpoint) : Infinity;
         if (distance < bestDistance) {
@@ -406,7 +390,7 @@ async function generateValidScript(
       continue;
     }
 
-    const claimIssues = validateProductClaims(result.script);
+    const claimIssues = validateProductClaims(result.script, factualDetails);
     if (claimIssues.length === 0) {
       console.log("Product claims validation: APPROVED");
       return { script: result.script, wordCount: result.wordCount, attempts: attempt };
