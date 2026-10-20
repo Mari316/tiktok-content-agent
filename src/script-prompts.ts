@@ -63,9 +63,13 @@ export function lengthPlan(midpoint: number): string[] {
 
 // Task lines of the default (mode new) prompt. Other modes pass their own lines.
 export const NEW_TASK_LINES: string[] = [
-  "Build a friendly product-demo script using 3-5 DISTINCT real features. Focus on what the viewer sees, materials, shape, setup, care and use.",
-  "Safe hook examples of STRUCTURE only: Here is one detail I like about this design; Watch how this works; Here is what makes this different. Never copy these words exactly.",
-  "Use a simple shop CTA. Do not invent personal experiences or medical problems.",
+  "Write a persuasive, conversational TikTok Shop script for THIS product. Open with a strong, immediate hook that is specific to the product: what it is, or its most distinctive verified feature. Vary the hook style naturally from script to script; never open with a vague or philosophical question about life, feelings or \"things\".",
+  "Hook ideas (STRUCTURE only; never copy these words, and do not make every hook follow the same pattern): name the product together with its most distinctive verified feature; open with one specific verified detail; speak to the kind of person it suits when the facts say who that is; make a short, concrete statement about what it is.",
+  "Choose the selling angle that fits the product category, using only the PRODUCT FACTS: for example scent notes and mood for a fragrance, texture or ingredients for skincare, materials, fit and care for clothing, how it works and what it saves for a gadget or appliance. Use only the verified facts that exist, even if there are just one or two strong selling points, each stated once in plain spoken words. Never add filler details to reach a number of features.",
+  "Give the viewer a clear reason to want it by tying a verified fact to an everyday moment, without promising any result the facts do not state. When the facts are few, spend the words on the verified scent, look or mood and on the reason to want it, never on invented details.",
+  "Never invent features, forms, textures, ingredients, uses, sizes, numbers or benefits. If something is not in the PRODUCT FACTS, leave it out. Do not describe how the product is applied, sprayed, worn or packaged unless the facts say so.",
+  "Do not mention a bundle, set, collection or number of items unless the PRODUCT FACTS say so.",
+  "End with one short, direct call to action that mentions the orange cart, for example \"I linked it in the orange cart below\". Do not invent personal experiences or medical problems.",
 ];
 
 // Mode rewrite: same product, same meaning, different words.

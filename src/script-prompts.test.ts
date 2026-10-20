@@ -72,16 +72,16 @@ describe("rewrite prompt", () => {
   const rewrite = baseUserPrompt("Pillow", features, 25, range, rewriteTaskLines(source));
   const original = baseUserPrompt("Pillow", features, 25, range);
 
-  it("defaults to the unchanged new-mode task lines", () => {
+  it("defaults to the current new-mode task lines", () => {
     assert.equal(original, baseUserPrompt("Pillow", features, 25, range, NEW_TASK_LINES));
-    assert.ok(original.includes("Build a friendly product-demo script"));
+    assert.ok(original.includes("Write a persuasive, conversational TikTok Shop script for THIS product"));
   });
 
   it("contains the original script and a no-new-facts rule, not the new-mode task", () => {
     for (const text of [source.hook, source.body, source.cta]) assert.ok(rewrite.includes(text));
     assert.ok(rewrite.includes("different words"));
     assert.ok(rewrite.includes("Do not add any fact"));
-    assert.ok(!rewrite.includes("Build a friendly product-demo script"));
+    assert.ok(!rewrite.includes("Write a persuasive, conversational TikTok Shop script for THIS product"));
   });
 
   it("keeps facts, length plan, schema and the medical-claims safety lines", () => {
@@ -170,6 +170,56 @@ describe("product naming instruction", () => {
       assert.equal(prompt.split("friendly emotional language").length - 1, 1);
       assert.ok(prompt.includes("comparisons with other products, absolute promises, and superlatives"));
       assert.ok(!/never use (?:emotional|enthusias)/i.test(prompt));
+    }
+  });
+});
+
+describe("the mode-new task lines (universal selling guidance)", () => {
+  const text = NEW_TASK_LINES.join("\n");
+
+  it("ask for a specific, immediate, varied hook and forbid vague openings", () => {
+    assert.match(text, /strong, immediate hook that is specific to the product/);
+    assert.match(text, /Vary the hook style naturally/);
+    assert.match(text, /never open with a vague or philosophical question/);
+    assert.match(text, /do not make every hook follow the same pattern/);
+  });
+
+  it("do not make any particular hook wording mandatory", () => {
+    assert.ok(!/If you love/i.test(text));
+    assert.ok(!/must (?:start|open|begin) with/i.test(text));
+  });
+
+  it("adapt the angle to the category and never require a number of features", () => {
+    assert.match(text, /selling angle that fits the product category/);
+    assert.match(text, /even if there are just one or two strong selling points/);
+    assert.match(text, /Never add filler details to reach a number of features/);
+    assert.ok(!/3-5|at least \d|minimum of/i.test(text));
+  });
+
+  it("forbid invented forms, uses and specifications, and unrequested bundle talk", () => {
+    assert.match(text, /Never invent features, forms, textures, ingredients, uses, sizes, numbers or benefits/);
+    assert.match(text, /unless the facts say so/);
+    assert.match(text, /Do not mention a bundle, set, collection or number of items unless the PRODUCT FACTS say so/);
+  });
+
+  it("end with a short call to action that mentions the orange cart", () => {
+    assert.match(text, /short, direct call to action that mentions the orange cart/);
+  });
+
+  it("keep the medical and personal-experience guard", () => {
+    assert.match(text, /Do not invent personal experiences or medical problems/);
+  });
+
+  it("name no product, brand or category-specific hook (it is universal)", () => {
+    for (const word of ["Saltair", "Santal", "sandalwood", "Moroccanoil", "knee", "socks", "iced tea"]) assert.ok(!text.toLowerCase().includes(word.toLowerCase()), word);
+  });
+
+  it("the rewrite and new-angle modes do not use these lines", () => {
+    const rewrite = rewriteTaskLines({ hook: "A hook.", body: "A body.", cta: "A cta." }).join("\n");
+    const angle = newAngleTaskLines([], HOOK_STYLES[0]).join("\n");
+    for (const lines of [rewrite, angle]) {
+      assert.ok(!lines.includes("orange cart"));
+      assert.ok(!lines.includes("Hook ideas (STRUCTURE only"));
     }
   });
 });
