@@ -7,7 +7,6 @@ Verified product specifications:
 - Manufacturer: TranquilMoments
 - Heart-shaped ergonomic design
 - Memory foam filling that adapts to body contours and retains its shape
-- CertiPUR-US and OEKO-TEX STANDARD 100 certifications claimed by manufacturer
 - Smooth, breathable ice silk cooling cover
 - Removable cover with hidden zipper
 - Cover can be hand washed or machine washed
@@ -16,4 +15,5 @@ Verified product specifications:
 - Allow 24 hours for full foam expansion after unpacking
 - Designed for side and back sleepers
 
-
+Manufacturer-reported benefits requiring careful claim review:
+- CertiPUR-US and OEKO-TEX STANDARD 100 certifications claimed by manufacturer
