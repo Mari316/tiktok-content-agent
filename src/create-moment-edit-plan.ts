@@ -152,7 +152,8 @@ export function describePlan(plan: MomentPlan, audioDuration: number): string {
     lines.push(`     "${sentence.sentence}"`);
     for (const intent of sentence.intents) {
       const facets = [intent.object ? `object: ${intent.object}` : "", intent.target ? `into: ${intent.target}` : "", intent.part ? `part: ${intent.part}${intent.detail ? ` (${intent.detail})` : ""}` : ""].filter(Boolean).join(", ");
-      lines.push(`     wants: ${intent.action}${facets ? ` (${facets})` : ""}`);
+      if (intent.feature) lines.push(intent.feature === "claim" ? `     mentions a claim printed on the packaging: "${intent.featureTerm}" (possible only, never proof)` : `     mentions the part: ${intent.featureTerm}`);
+      else lines.push(`     wants: ${intent.action}${facets ? ` (${facets})` : ""}`);
     }
   }
   lines.push("", "Shots:");

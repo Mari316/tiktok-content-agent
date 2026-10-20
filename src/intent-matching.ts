@@ -11,6 +11,7 @@
 // lower, a CONFLICTING one (a different kind of destination, part or object) lowers it clearly.
 
 import { actionCompatibility, relatePhrases } from "./facet-lexicon.js";
+import { headWordOf, printedWords } from "./feature-mentions.js";
 import { cueForFacets, facetsForCue, type Facets, type LabelFact } from "./footage-labels.js";
 import { parseClause, type VisualIntent } from "./visual-intents.js";
 import { windowChecks, type IntentChecksFile, type WindowChecks } from "./intent-checks.js";
@@ -103,8 +104,36 @@ export type IntentScore = {
 
 const NONE: IntentScore = { score: 0, level: "none", slots: {}, matchedSlots: 0, supporting: 0 };
 
+// A mention of a part or of printed text (feature-mentions.ts) is shown only by what a person labelled:
+//   part   a label whose part (or object) has that head word: what was SEEN, so it counts as verified;
+//   claim  a label that records that word as printed on the packaging: the text was seen, the claim is NOT proved, so the
+//          level is never above "possible".
+// Cues and descriptions say nothing about parts, and a "not there" label for that part excludes the window.
+function scoreFeature(intent: VisualIntent, window: WindowFacts, productTerms: ReadonlySet<string>): IntentScore {
+  const wanted = intent.featureTerm;
+  if (!wanted) return NONE;
+  const part = intent.feature === "part";
+  for (const negative of window.negatives) {
+    if (part && headWordOf(negative.facets, productTerms) === wanted) return { ...NONE, score: -1, level: "excluded" };
+  }
+  const shown = window.facts.filter((fact) => fact.source === "label" && (part ? headWordOf(fact.facets, productTerms) === wanted : printedWords(fact.facets).includes(wanted)));
+  if (shown.length === 0) return NONE;
+  const level: Level = part ? "verified" : "possible";
+  const first = shown[0];
+  return {
+    score: LEVEL_WEIGHT[level],
+    level,
+    source: "label",
+    slots: part ? { part: "match" } : {},
+    matchedSlots: part ? 1 : 0,
+    supporting: shown.length,
+    ...(first.startSeconds !== undefined ? { startSeconds: first.startSeconds, endSeconds: first.endSeconds } : {}),
+  };
+}
+
 export function scoreIntent(intent: VisualIntent, window: WindowFacts, context: MatchContext = {}): IntentScore {
   const productTerms = context.productTerms ?? new Set<string>();
+  if (intent.feature) return scoreFeature(intent, window, productTerms);
   const intentFacets: Facets = { action: intent.action, object: intent.object, target: intent.target, part: intent.part };
 
   // A person said this is not there: only when the label says what the intent says.

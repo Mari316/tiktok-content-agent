@@ -31,7 +31,8 @@ import {
 import { getCue, type CueName } from "./visual-cues.js";
 import { extractRequirements, splitScript, type VisualRequirement } from "./visual-requirements.js";
 import { extractIntents, type VisualIntent } from "./visual-intents.js";
-import { buildWindowIndex, rankWindowsForIntent, type IntentRank, type MatchContext, type SlotStatus } from "./intent-matching.js";
+import { buildWindowIndex, rankWindowsForIntent, scoreIntent, type IntentRank, type MatchContext, type SlotStatus } from "./intent-matching.js";
+import { featureIntents } from "./feature-mentions.js";
 import { facetsForCue, type LabelFact } from "./footage-labels.js";
 import { countWords } from "./voice-timings.js";
 import type { IntentChecksFile } from "./intent-checks.js";
@@ -135,7 +136,7 @@ export type SentenceReport = {
   needsHumanLabel: boolean;
   shots: number;
   evidenceShots: number;
-  intents: Array<{ clause: string; action: string; object?: string; target?: string; part?: string; detail?: string }>;
+  intents: Array<{ clause: string; action: string; object?: string; target?: string; part?: string; detail?: string; feature?: "part" | "claim"; featureTerm?: string }>;
 };
 
 export type RepeatedPair = {
@@ -359,8 +360,19 @@ export function buildMomentPlan(input: EditInput): MomentPlan {
   const labelFacts: LabelFact[] =
     input.labelFacts ?? labels.map((label) => ({ key: label.key, facets: facetsForCue(label.cue), present: label.present, ...(Number.isFinite(label.startSeconds) ? { startSeconds: label.startSeconds, endSeconds: label.endSeconds } : {}) }));
   const context: MatchContext = { tags: input.tags, labels, labelFacts, clips: input.analyzedClips, checks: input.checks, productTerms, partTerms };
-  const sentenceIntents = extractIntents(input.narration, partTerms).map((entry, index) => (requirements[index].kind === "nonvisual" ? { ...entry, intents: [] as VisualIntent[] } : entry));
   const windowIndex = buildWindowIndex(usable, context);
+  // A sentence with no action of its own that names a part, or a property printed on the packaging, that a person's label speaks
+  // to gets a feature intent (feature-mentions.ts), but only when some window really has that label. Otherwise it is planned as before.
+  const labelledFacets = labelFacts.filter((fact) => fact.present).map((fact) => fact.facets);
+  const sentenceIntents = extractIntents(input.narration, partTerms)
+    .map((entry, index) => (requirements[index].kind === "nonvisual" ? { ...entry, intents: [] as VisualIntent[] } : entry))
+    .map((entry, index) => {
+      if (entry.intents.length > 0 || requirements[index].kind === "nonvisual" || labelledFacets.length === 0) return entry;
+      const found = featureIntents(entry.sentence, entry.sentenceIndex, labelledFacets, productTerms).filter((intent) =>
+        byPriority.some((moment) => scoreIntent(intent, windowIndex.get(momentKey(moment)) as never, context).score > 0)
+      );
+      return found.length > 0 ? { ...entry, intents: found.map((intent, k) => ({ ...intent, intentIndex: k })) } : entry;
+    });
   const intentRanks: Array<Array<Map<string, IntentRank>>> = sentenceIntents.map((entry) =>
     entry.intents.map((intent) => new Map(rankWindowsForIntent(intent, byPriority, windowIndex, context).map((rank) => [rank.key, rank])))
   );
@@ -402,16 +414,16 @@ export function buildMomentPlan(input: EditInput): MomentPlan {
   // A window is claimed by a later intent when it is among the best windows for as many shots as that intent
   // needs. An earlier intent leaves it alone unless it is clearly better for the earlier one: scarce footage
   // goes to the intent it fits, not to whoever speaks first.
-  const claims = new Map<string, Array<{ owner: string; score: number }>>();
+  const claims = new Map<string, Array<{ owner: string; score: number; feature: boolean }>>();
   sentenceIntents.forEach((entry, index) =>
-    entry.intents.forEach((_, k) => {
+    entry.intents.forEach((claimant, k) => {
       const owner = `${index}.${k}`;
       const needed = shotOwner.filter((shot) => shot.sentenceIndex === index && shot.intentIndex === k).length;
       [...intentRanks[index][k].values()]
         .filter((rank) => rank.score >= RESERVE_MIN_SCORE)
         .sort((a, b) => b.score - a.score)
         .slice(0, needed)
-        .forEach((rank) => claims.set(rank.key, [...(claims.get(rank.key) ?? []), { owner, score: rank.score }]));
+        .forEach((rank) => claims.set(rank.key, [...(claims.get(rank.key) ?? []), { owner, score: rank.score, feature: !!claimant.feature }]));
     })
   );
   const ownerOrder = (owner: string): number => {
@@ -465,8 +477,13 @@ export function buildMomentPlan(input: EditInput): MomentPlan {
         const claimed = (claims.get(candidate.key) ?? []).some((claim) => ownerOrder(claim.owner) > ownerOrder(owner) && claim.score >= evidence - RESERVE_SCORE_MARGIN);
         if (claimed) evidence -= RESERVE_EVIDENCE_PENALTY;
       }
+      // a window a person labelled for a part named by a LATER sentence is left for that sentence: for a general shot it counts
+      // as no evidence (and is less attractive), so any other window is preferred
+      const heldForLater = !intent && hasEvidence && (claims.get(candidate.key) ?? []).some((claim) => claim.feature && ownerOrder(claim.owner) > ownerOrder(owner) && claim.score >= evidence - RESERVE_SCORE_MARGIN);
+      if (heldForLater) evidence = 0;
 
-      const breadth = intent ? (hasEvidence ? rank!.matchedSlots * 10 + rank!.supporting : 0) : hasEvidence ? ranked!.evidence.filter((item) => EVIDENCE_LEVELS.has(item.level)).length : 0;
+      let breadth = intent ? (hasEvidence ? rank!.matchedSlots * 10 + rank!.supporting : 0) : hasEvidence ? ranked!.evidence.filter((item) => EVIDENCE_LEVELS.has(item.level)).length : 0;
+      if (heldForLater) breadth = 0;
 
       // where the shot goes: on the seen or labelled time when there is evidence
       let focus: Best["focus"];
@@ -512,6 +529,7 @@ export function buildMomentPlan(input: EditInput): MomentPlan {
       total -= repeatShare * 0.5;
       const reserved = reservedFor.get(candidate.key);
       if (reserved && !reserved.has(owner) && !hasEvidence) total -= RESERVE_PENALTY;
+      if (heldForLater) total -= RESERVE_PENALTY;
 
       // Order of importance: strength of the evidence, how many of the intent's facets are confirmed,
       // then the combined score (attractiveness, variety, reservations), then T0 priority.
@@ -586,7 +604,7 @@ export function buildMomentPlan(input: EditInput): MomentPlan {
       needsHumanLabel,
       shots: mine.length,
       evidenceShots: mine.filter((clip) => clip.evidence.basis === "evidence").length,
-      intents: intents.map((item) => ({ clause: item.clause, action: item.action, ...(item.object ? { object: item.object } : {}), ...(item.target ? { target: item.target } : {}), ...(item.part ? { part: item.part } : {}), ...(item.detail ? { detail: item.detail } : {}) })),
+      intents: intents.map((item) => ({ clause: item.clause, action: item.action, ...(item.object ? { object: item.object } : {}), ...(item.target ? { target: item.target } : {}), ...(item.part ? { part: item.part } : {}), ...(item.detail ? { detail: item.detail } : {}), ...(item.feature ? { feature: item.feature, featureTerm: item.featureTerm } : {}) })),
     };
   });
   for (const report of reports) {
@@ -642,6 +660,18 @@ const slotNote = (intent: VisualIntent, slots: IntentRank["slots"] | undefined):
 function describeIntent(intent: VisualIntent, index: number, rank: IntentRank | undefined, requirement: VisualRequirement, moment: MomentRef, sentenceIndex: number): ShotEvidence {
   const facets = { index, action: intent.action, ...(intent.object ? { object: intent.object } : {}), ...(intent.target ? { target: intent.target } : {}), ...(intent.part ? { part: intent.part } : {}) };
   const phrase = [intent.action, intent.object, intent.target ? `into ${intent.target}` : undefined, intent.part].filter(Boolean).join(" ");
+  if (intent.feature) {
+    const term = intent.featureTerm ?? "";
+    if (rank && EVIDENCE_LEVELS.has(rank.level) && rank.score > 0) {
+      const note =
+        intent.feature === "claim"
+          ? `Printed text only: the packaging says "${term}" (a marketing claim, NOT verified by the footage) (moment #${moment.id})`
+          : `Verified by a human label: shows the ${term}; what the listing claims about it is not verified (moment #${moment.id})`;
+      return { basis: "evidence", sentenceIndex, momentId: moment.id, level: rank.level, intent: facets, slots: rank.slots, note };
+    }
+    const nothing = intent.feature === "claim" ? `no more footage with "${term}" printed on it` : `no more labelled footage of the ${term}`;
+    return { basis: "fallback", sentenceIndex, momentId: moment.id, intent: facets, note: `Product shot: ${nothing} (moment #${moment.id})` };
+  }
   if (rank && EVIDENCE_LEVELS.has(rank.level) && rank.score > 0) {
     const what = rank.cue && rank.source !== "description" ? readable(rank.cue) : phrase;
     const note =
