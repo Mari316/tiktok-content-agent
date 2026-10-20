@@ -11,7 +11,7 @@ import {
   MIN_VOICE_DURATION_SECONDS, MAX_VOICE_DURATION_SECONDS,
   type ModelScript, type WordRange
 } from "./script-validation.js";
-import { validateProductClaims } from "./claim-validation.js";
+import { claimNotes, claimRepairPrompt, validateProductClaims } from "./claim-validation.js";
 import { timingsForNarration, type VoiceTimings } from "./voice-timings.js";
 import type { VoiceJoin } from "./config.js";
 import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
@@ -82,6 +82,8 @@ type ScriptFile = {
   actualVoiceDurationSeconds?: number;
   // Exact start/end of every voiced sentence (see voice-timings.ts), for the edit planner.
   voiceTimings?: VoiceTimings;
+  // Wording that goes beyond the product facts but is not blocked (never means "verified").
+  claimNotes?: string[];
   // Only written for variants (rewrite / new-angle).
   mode?: string;
   sourceScript?: string;
@@ -404,18 +406,14 @@ async function generateValidScript(
     }
 
     // Targeted edit rather than complete regeneration: keep verified facts and natural wording.
-    userContent = [
-      "You are editing one TikTok Shop ad. Return the FULL corrected JSON with the same fields.",
-      "Make the SMALLEST changes needed to fix the listed issues. Keep the original structure and safe text.",
-      "If a hook relies on pain or a medical problem, REPLACE it with a hook about an actual product feature.",
-      "Never replace a prohibited benefit with a new benefit or invent a characteristic.",
-      "Only these physical facts and uses may support new product statements:",
-      ...factualDetails.map((fact) => `- ${fact}`),
-      "No treatment, pain, soreness, medical use, alignment correction, nerve pressure, recovery or promised better sleep.",
-      `Keep hook + body + CTA at about ${range.midpoint} words (${relaxedRange.min}-${relaxedRange.max} is acceptable).`,
-      "ISSUES TO FIX:", ...claimIssues.map((issue) => `- ${issue}`),
-      "SCRIPT TO EDIT:", JSON.stringify(result.script),
-    ].join("\n");
+    userContent = claimRepairPrompt({
+      issues: claimIssues,
+      script: result.script,
+      facts: factualDetails,
+      midpoint: range.midpoint,
+      relaxedMin: relaxedRange.min,
+      relaxedMax: relaxedRange.max,
+    });
   }
 
   // Strict attempts are exhausted. Kokoro measures real duration later,
@@ -521,10 +519,15 @@ async function automaticProductMode(
         console.warn(`Warning: comparisons, absolutes or superlatives not supported by the product facts: ${praise.join(", ")} (warning only).`);
       }
 
-      let extra: Partial<ScriptFile> = {};
+      const notes = claimNotes(result.script, productClaimSources(options.features).factualDetails);
+      if (notes.length > 0) {
+        console.warn(`Claim notes (warnings only, NOT a verification):\n- ${notes.join("\n- ")}`);
+      }
+
+      let extra: Partial<ScriptFile> = notes.length > 0 ? { claimNotes: notes } : {};
       if (modeSetup) {
         const similarity = Math.max(0, ...modeSetup.sourceTexts.map((text) => ngramOverlap(result.script.fullNarration, text)));
-        extra = { ...modeSetup.meta, similarityToSource: Number(similarity.toFixed(3)) };
+        extra = { ...extra, ...modeSetup.meta, similarityToSource: Number(similarity.toFixed(3)) };
         if (similarity > modeSetup.similarityWarning) {
           console.warn(`Warning: ${Math.round(similarity * 100)}% of the 3-word phrases are copied from earlier script(s); the ${modeSetup.meta.mode} output is very close.`);
         }
