@@ -37,6 +37,10 @@ export type VisualIntent = {
   cue?: CueName;
   // Every cue that can show it, best first (the first is `cue`).
   cues?: CueName[];
+  // A mention of a product part or of a property printed on the packaging, in a sentence with no action of its own
+  // (feature-mentions.ts). `featureTerm` is the stem of the word; it is matched against the person's labels only.
+  feature?: "part" | "claim";
+  featureTerm?: string;
 };
 
 export type SentenceIntents = { sentenceIndex: number; sentence: string; intents: VisualIntent[] };
@@ -45,7 +49,7 @@ export type Clause = { action?: string; object?: string; target?: string; part?:
 const PREPOSITIONS = new Set(["into", "in", "inside", "onto", "on", "to", "over", "through", "under", "from", "with", "at", "by", "for", "of", "between", "around", "toward", "towards", "up", "down", "out", "about", "like", "near", "beside", "against"]);
 const TARGET_PREPOSITIONS = new Set(["into", "inside", "in", "onto", "on", "to", "over", "toward", "towards", "under"]);
 const CONNECTORS = new Set([",", ";", "and", "then", "before", "after", "while", "so"]);
-const NOT_A_TARGET = new Set(["liking", "taste", "preference", "preferences", "needs", "need", "desire", "style", "likings", "mood"]);
+const NOT_A_TARGET = new Set(["liking", "taste", "preference", "preferences", "needs", "need", "desire", "style", "likings", "mood", "place", "use"]);
 const PURCHASE_WORDS = new Set(["cart", "basket", "checkout"]);
 const BREW_SETTING = /\bbrew(?:s|ed|ing)?\s+(?:strength|setting|settings|level|time)\b/g;
 
@@ -69,13 +73,20 @@ const isAmbientLight = (phrase: string | undefined): boolean => {
 const tokenize = (text: string, phrasal = false): string[] =>
   (phrasal ? joinPhrasalVerbs(text.toLowerCase()) : text.toLowerCase()).replace(BREW_SETTING, (match) => match.replace(/\bbrew\w*/, "brew_")).replace(/[’]/g, "'").match(/[a-z0-9_']+|[,;.!?]/g) ?? [];
 
+// "adds to that feel" means contributes to; it puts nothing anywhere ("add the tea to the pitcher" has an object between them).
+const ADD_WORDS = new Set(["add", "adds", "added", "adding"]);
+// After one of these, a word that is not an -ing form is a noun: "in place", "in use", "out of place", "at hand".
+const NOUN_AFTER = new Set(["in", "into", "of", "at"]);
+
 const isVerb = (tokens: string[], index: number): boolean => {
   const word = tokens[index];
   if (!ACTION_OF_WORD.has(word)) return false;
   // "is used to pour": the purpose clause carries the action, not "used"
   if (tokens[index + 1] === "to" && (word === "used" || word === "uses")) return false;
+  if (tokens[index + 1] === "to" && ADD_WORDS.has(word)) return false;
   // a leading noun use: "the setting", "a turn", "the touch": treated as a verb only after a non-article
   const previous = tokens[index - 1];
+  if (previous && NOUN_AFTER.has(previous) && !word.endsWith("ing")) return false;
   if (previous && ["the", "a", "an", "this", "that", "its", "their"].includes(previous) && !["brewing", "pouring"].includes(word)) return false;
   return true;
 };

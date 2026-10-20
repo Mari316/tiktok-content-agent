@@ -175,3 +175,57 @@ describe("two-word verbs and room light (any product category)", () => {
     assert.equal(first("Place the speaker beside the lamp.")?.object, "speaker");
   });
 });
+
+describe("'adds to' and 'in place' are not insert actions (any product category)", () => {
+  const first = (text: string) => extractIntents(text)[0]?.intents[0];
+
+  it("'add(s) to' means contributes to: no action", () => {
+    for (const text of [
+      "The smooth toe adds to that soft, comfortable feel.",
+      "The padded grip adds to the comfort.",
+      "The warm glow adds to the cozy mood.",
+      "The curved handle adds to the stylish look.",
+      "Every detail adds to the experience.",
+    ]) assert.equal(first(text), undefined, text);
+  });
+
+  it("'in place', 'out of place' and 'in use' are nouns, not actions", () => {
+    for (const text of [
+      "The reinforced heel padding keeps them in place.",
+      "The base keeps the lamp firmly in place.",
+      "The strap secures the watch in place.",
+      "A silicone ring keeps the case in place.",
+      "It never looks out of place.",
+      "Nothing seems out of place.",
+    ]) assert.equal(first(text), undefined, text);
+  });
+
+  it("real inserting is still recognized, with its object and target", () => {
+    for (const [text, object, target] of [
+      ["Add the tea to the pitcher.", "tea", "pitcher"],
+      ["Place the speaker on the shelf.", "speaker", "shelf"],
+      ["Adds a drop of oil to the bowl.", "drop", "bowl"],
+      ["Put the shoes in the box.", "shoes", "box"],
+    ] as Array<[string, string, string]>) {
+      const intent = first(text);
+      assert.equal(intent?.action, "insert", text);
+      assert.equal(intent?.object, object, text);
+      assert.equal(intent?.target, target, text);
+    }
+  });
+
+  it("'put it in place' keeps its action but 'place' is not the target", () => {
+    const intent = first("Put the lid in place.");
+    assert.equal(intent?.action, "insert");
+    assert.equal(intent?.target, undefined);
+  });
+
+  it("an -ing form after a preposition is still an action", () => {
+    assert.equal(first("Brew it by pouring water over ice.")?.action, "pour");
+    assert.equal(first("Instead of placing it on the shelf, hang it.")?.action, "insert");
+  });
+
+  it("a purchase call is still not a shot", () => {
+    assert.equal(first("Add it to your cart now."), undefined);
+  });
+});
