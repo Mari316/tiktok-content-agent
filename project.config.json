@@ -28,7 +28,8 @@
     "provider": "kokoro",
     "voiceId": "af_heart",
     "speed": 1.0,
-    "sentenceGapSeconds": 0.01
+    "edgeSilenceMs": 120,
+    "crossfadeMs": 20
   },
   "editing": {
     "format": "9:16",

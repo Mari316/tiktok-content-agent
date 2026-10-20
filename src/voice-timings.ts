@@ -24,6 +24,16 @@ export type VoiceTimings = {
   sampleRate: number;
   totalSeconds: number;
   sentences: VoiceSentenceTiming[];
+  // Present when the voice was trimmed and crossfaded (see generate-voice.py): what was applied and measured.
+  processing?: {
+    edgeSilenceMs: number;
+    crossfadeMs: number;
+    thresholdPcm: number;
+    seamCrossfadeMs: number[];
+    seamSilenceMs: number[];
+    scaledToAvoidClipping: boolean;
+    note: string;
+  };
 };
 
 export function splitVoiceSentences(text: string): string[] {

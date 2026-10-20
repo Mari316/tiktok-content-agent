@@ -41,8 +41,13 @@ export type ProjectConfig = {
     provider: string;
     voiceId: string;
     speed: number;
-    // Silence between sentences, seconds. Optional: 0.01 when missing.
+    // How the voiced sentences are joined. Either plain joining with a silence of sentenceGapSeconds
+    // (0.01 s when nothing is set), or the approved post-processing: silence at the edges of every
+    // sentence is trimmed to edgeSilenceMs and neighbours are crossfaded for crossfadeMs. The two are
+    // alternatives: trimming and crossfading already decide the silence between sentences.
     sentenceGapSeconds?: number;
+    edgeSilenceMs?: number;
+    crossfadeMs?: number;
   };
   editing: {
     format: string;
@@ -314,6 +319,24 @@ export function loadConfig(
     throw new Error("Invalid voice.sentenceGapSeconds (use 0 to 1 second)");
   }
 
+  const edge = config.voice?.edgeSilenceMs;
+  const crossfade = config.voice?.crossfadeMs;
+  if (edge !== undefined && (!Number.isInteger(edge) || edge < 0 || edge > 1000)) {
+    throw new Error("Invalid voice.edgeSilenceMs (use a whole number of milliseconds, 0 to 1000)");
+  }
+  if (crossfade !== undefined && (!Number.isInteger(crossfade) || crossfade < 0 || crossfade > 1000)) {
+    throw new Error("Invalid voice.crossfadeMs (use a whole number of milliseconds, 0 to 1000)");
+  }
+  if (crossfade !== undefined && edge === undefined) {
+    throw new Error("voice.crossfadeMs needs voice.edgeSilenceMs");
+  }
+  if (edge !== undefined && crossfade !== undefined && crossfade > edge) {
+    throw new Error("voice.crossfadeMs must not be longer than voice.edgeSilenceMs");
+  }
+  if (edge !== undefined && gap !== undefined && gap > 0) {
+    throw new Error("voice.sentenceGapSeconds cannot be combined with voice.edgeSilenceMs: trimming and crossfading already decide the silence between sentences");
+  }
+
   return config;
 }
 
@@ -325,4 +348,20 @@ export function resolveProjectPath(
     path.dirname(path.resolve(configPath)),
     filePath
   );
+}
+
+export type VoiceJoin = { mode: "gap"; gapSeconds: number } | { mode: "crossfade"; edgeSilenceMs: number; crossfadeMs: number };
+
+// How generate-voice.py must join the sentences (validated in loadConfig): the approved trimming and
+// crossfade when edgeSilenceMs is set, otherwise the plain silence of sentenceGapSeconds (0.01 s by default).
+export function voiceJoin(voice: Pick<ProjectConfig["voice"], "sentenceGapSeconds" | "edgeSilenceMs" | "crossfadeMs">): VoiceJoin {
+  if (voice.edgeSilenceMs !== undefined) return { mode: "crossfade", edgeSilenceMs: voice.edgeSilenceMs, crossfadeMs: voice.crossfadeMs ?? 0 };
+  return { mode: "gap", gapSeconds: voice.sentenceGapSeconds ?? 0.01 };
+}
+
+// The arguments that tell generate-voice.py how to join the sentences.
+export function voiceJoinArguments(join: VoiceJoin): string[] {
+  return join.mode === "crossfade"
+    ? ["--edge-ms", String(join.edgeSilenceMs), "--crossfade-ms", String(join.crossfadeMs)]
+    : ["--gap", String(join.gapSeconds)];
 }

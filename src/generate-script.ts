@@ -2,7 +2,7 @@ import { access, constants, mkdir, readdir, readFile, rename, rm, writeFile } fr
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { loadConfig, resolveProjectPath } from "./config.js";
+import { loadConfig, resolveProjectPath, voiceJoin, voiceJoinArguments } from "./config.js";
 import {
   WORDS_PER_MINUTE_MAX, WORDS_PER_MINUTE_MIN,
   parseAndValidateScript, revisionInstructions, wordRange,
@@ -12,6 +12,7 @@ import {
   type ModelScript, type WordRange
 } from "./script-validation.js";
 import { timingsForNarration, type VoiceTimings } from "./voice-timings.js";
+import type { VoiceJoin } from "./config.js";
 import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
 
 const execFileAsync = promisify(execFile);
@@ -495,7 +496,7 @@ async function automaticProductMode(
   voiceOutput: string,
   voiceId: string,
   voiceSpeed: number,
-  voiceGapSeconds: number,
+  voiceJoin: VoiceJoin,
   modeSetup?: ModeSetup
 ): Promise<void> {
   const outputPath = path.resolve(options.output!);
@@ -550,7 +551,7 @@ async function automaticProductMode(
 
       await execFileAsync(
         ".venv/bin/python",
-        ["src/generate-voice.py", "--input", temporaryScript, "--output", temporaryVoice, "--voice", voiceId, "--speed", String(voiceSpeed), "--gap", String(voiceGapSeconds), "--timings", temporaryTimings],
+        ["src/generate-voice.py", "--input", temporaryScript, "--output", temporaryVoice, "--voice", voiceId, "--speed", String(voiceSpeed), ...voiceJoinArguments(voiceJoin), "--timings", temporaryTimings],
         { maxBuffer: 10 * 1024 * 1024 }
       );
 
@@ -563,8 +564,9 @@ async function automaticProductMode(
         // is saved without them (the planner then falls back to its word-count estimate).
         try {
           const timings = timingsForNarration(JSON.parse(await readFile(temporaryTimings, "utf8")), candidate.script.ttsNarration ?? candidate.script.fullNarration);
-          if (timings) candidate.voiceTimings = timings;
-          else console.warn("Voice timings do not match the narration; saving the script without them.");
+          if (!timings) console.warn("Voice timings do not match the narration; saving the script without them.");
+          else if (Math.abs(timings.totalSeconds - seconds) > 0.02) console.warn(`Voice timings end at ${timings.totalSeconds}s but the voice file is ${seconds.toFixed(3)}s; saving the script without them.`);
+          else candidate.voiceTimings = timings;
         } catch (error) {
           console.warn(`Voice timings could not be read (${(error as Error).message}); saving the script without them.`);
         }
@@ -710,7 +712,7 @@ async function main(): Promise<void> {
       resolveProjectPath(config.media.voiceFile),
       config.voice.voiceId,
       config.voice.speed,
-      config.voice.sentenceGapSeconds ?? 0.01,
+      voiceJoin(config.voice),
       modeSetup
     );
     return;

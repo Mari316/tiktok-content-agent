@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { loadConfig, stripWriterNotes } from "./config.js";
+import { loadConfig, stripWriterNotes, voiceJoin, voiceJoinArguments } from "./config.js";
 
 const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE"] as const;
 const saved: Record<string, string | undefined> = {};
@@ -197,22 +197,78 @@ describe("voice settings", () => {
     writeFileSync(configPath, JSON.stringify(raw));
   };
 
-  it("the shipped settings are af_heart at speed 1.0 with a 0.01 s sentence gap", () => {
+  it("the shipped settings are af_heart at speed 1.0 with 120 ms edge silence and a 20 ms crossfade", () => {
     process.env.PRODUCT_ID = "demo";
     const { voice } = loadConfig(configPath);
     assert.equal(voice.voiceId, "af_heart");
     assert.equal(voice.speed, 1);
-    assert.equal(voice.sentenceGapSeconds, 0.01);
+    assert.equal(voice.edgeSilenceMs, 120);
+    assert.equal(voice.crossfadeMs, 20);
+    assert.equal(voice.sentenceGapSeconds, undefined, "the plain gap is not used together with the crossfade");
+    assert.deepEqual(voiceJoin(voice), { mode: "crossfade", edgeSilenceMs: 120, crossfadeMs: 20 });
+    assert.deepEqual(voiceJoinArguments(voiceJoin(voice)), ["--edge-ms", "120", "--crossfade-ms", "20"]);
   });
 
-  it("the gap is optional", () => {
+  it("an older config with only a gap still works: plain joining, 0.01 s by default", () => {
     process.env.PRODUCT_ID = "demo";
-    rewrite((config) => delete config.voice.sentenceGapSeconds);
-    assert.equal(loadConfig(configPath).voice.sentenceGapSeconds, undefined);
+    rewrite((config) => {
+      delete config.voice.edgeSilenceMs;
+      delete config.voice.crossfadeMs;
+    });
+    const { voice } = loadConfig(configPath);
+    assert.equal(voice.sentenceGapSeconds, undefined);
+    assert.deepEqual(voiceJoin(voice), { mode: "gap", gapSeconds: 0.01 });
+    assert.deepEqual(voiceJoinArguments(voiceJoin(voice)), ["--gap", "0.01"]);
+    rewrite((config) => (config.voice.sentenceGapSeconds = 0.05));
+    assert.deepEqual(voiceJoin(loadConfig(configPath).voice), { mode: "gap", gapSeconds: 0.05 });
+  });
+
+  it("edge silence without a crossfade only trims (plain joining, no gap added)", () => {
+    process.env.PRODUCT_ID = "demo";
+    rewrite((config) => delete config.voice.crossfadeMs);
+    assert.deepEqual(voiceJoin(loadConfig(configPath).voice), { mode: "crossfade", edgeSilenceMs: 120, crossfadeMs: 0 });
+  });
+
+  it("rejects incompatible or invalid trimming and crossfade settings", () => {
+    process.env.PRODUCT_ID = "demo";
+    rewrite((config) => (config.voice.sentenceGapSeconds = 0.01));
+    assert.throws(() => loadConfig(configPath), /cannot be combined/);
+    rewrite((config) => {
+      delete config.voice.sentenceGapSeconds;
+      delete config.voice.edgeSilenceMs;
+    });
+    assert.throws(() => loadConfig(configPath), /crossfadeMs needs voice\.edgeSilenceMs/);
+    rewrite((config) => {
+      config.voice.edgeSilenceMs = 10;
+      config.voice.crossfadeMs = 20;
+    });
+    assert.throws(() => loadConfig(configPath), /must not be longer/);
+    for (const bad of [-1, 1.5, "x", 5000, null]) {
+      rewrite((config) => {
+        config.voice.edgeSilenceMs = bad;
+        config.voice.crossfadeMs = 0;
+      });
+      assert.throws(() => loadConfig(configPath), /edgeSilenceMs/, String(bad));
+    }
+    rewrite((config) => {
+      config.voice.edgeSilenceMs = 120;
+      config.voice.crossfadeMs = -5;
+    });
+    assert.throws(() => loadConfig(configPath), /crossfadeMs/);
+  });
+
+  it("zero gap together with trimming is allowed (it adds nothing)", () => {
+    process.env.PRODUCT_ID = "demo";
+    rewrite((config) => (config.voice.sentenceGapSeconds = 0));
+    assert.equal(loadConfig(configPath).voice.edgeSilenceMs, 120);
   });
 
   it("rejects an invalid gap", () => {
     process.env.PRODUCT_ID = "demo";
+    rewrite((config) => {
+      delete config.voice.edgeSilenceMs;
+      delete config.voice.crossfadeMs;
+    });
     for (const bad of [-0.1, 2, "x", null]) {
       rewrite((config) => (config.voice.sentenceGapSeconds = bad));
       assert.throws(() => loadConfig(configPath), /sentenceGapSeconds/, String(bad));
