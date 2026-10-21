@@ -35,6 +35,24 @@ export function productClaimSources(features: string[]): {
 }
 
 // ---------------------------------------------------------------------------
+// Style examples
+// ---------------------------------------------------------------------------
+// An example header may carry a "[product: <PRODUCT_ID>]" tag. Examples written for the product being
+// scripted are left out so the writer cannot copy that product's own earlier script. The tag itself
+// is never sent to the model. Untagged examples are always kept.
+export function selectStyleExamples(examplesText: string, productId?: string): string {
+  const blocks = examplesText.split(/^(?=EXAMPLE \d+)/m);
+  return blocks
+    .filter((block) => {
+      const tag = /^EXAMPLE[^\n]*\[product:\s*([^\]\s]+)\s*\]/.exec(block);
+      return !(tag && productId && tag[1] === productId);
+    })
+    .map((block) => block.replace(/^(EXAMPLE[^\n]*?)\s*\[product:[^\]]*\]/, "$1"))
+    .join("")
+    .trim();
+}
+
+// ---------------------------------------------------------------------------
 // Prompts
 // ---------------------------------------------------------------------------
 export function relaxRange(range: WordRange): WordRange {
@@ -50,13 +68,11 @@ export function lengthPlan(midpoint: number): string[] {
   const hookWords = Math.max(6, Math.round(midpoint * 0.17));
   const ctaWords = Math.max(6, Math.round(midpoint * 0.15));
   const bodyWords = Math.max(20, midpoint - hookWords - ctaWords);
-  const bodySentences = Math.max(3, Math.min(5, Math.round(bodyWords / 11)));
-  const perBodySentence = Math.round(bodyWords / bodySentences);
   return [
-    "LENGTH PLAN (follow this structure, it controls the total length):",
-    `- hook: exactly 1 short sentence, about ${hookWords} words.`,
-    `- body: exactly ${bodySentences} sentences, about ${perBodySentence} words each (about ${bodyWords} words total).`,
-    `- cta: exactly 1 short sentence, about ${ctaWords} words.`,
+    "LENGTH PLAN (a guide for the total length; the structure inside it is up to you):",
+    `- hook: 1-2 short spoken sentences, about ${hookWords} words. It can be a question, a direct statement, a surprising observation or a conversational opening, whichever fits this product best.`,
+    `- body: as many short sentences as this product needs (usually 3-5), about ${bodyWords} words total. Let the order follow what is most appealing about the product.`,
+    `- cta: 1 short sentence, about ${ctaWords} words.`,
     `- The whole script must be about ${midpoint} words. Do NOT exceed ${midpoint + WORD_COUNT_TOLERANCE} words.`
   ];
 }
@@ -64,10 +80,10 @@ export function lengthPlan(midpoint: number): string[] {
 // Task lines of the default (mode new) prompt. Other modes pass their own lines.
 export const NEW_TASK_LINES: string[] = [
   "Write a persuasive, conversational TikTok Shop script for THIS product. Open with a strong, immediate hook that is specific to the product: what it is, or its most distinctive verified feature. Vary the hook style naturally from script to script; never open with a vague or philosophical question about life, feelings or \"things\".",
-  "Hook ideas (STRUCTURE only; never copy these words, and do not make every hook follow the same pattern): name the product together with its most distinctive verified feature; open with one specific verified detail; speak to the kind of person it suits when the facts say who that is; make a short, concrete statement about what it is.",
+  "Hook ideas (STRUCTURE only; never copy these words, and do not make every hook follow the same pattern): name the product together with its most distinctive verified feature; open with one specific verified detail; speak to the kind of person it suits when the facts say who that is; make a short, concrete statement about what it is; a surprising observation; a vivid scene the viewer can picture; a specific question that leads straight to a real feature.",
   "Choose the selling angle that fits the product category, using only the PRODUCT FACTS: for example scent notes and mood for a fragrance, texture or ingredients for skincare, materials, fit and care for clothing, how it works and what it saves for a gadget or appliance. Use only the verified facts that exist, even if there are just one or two strong selling points, each stated once in plain spoken words. Never add filler details to reach a number of features.",
   "Give the viewer a clear reason to want it by tying a verified fact to an everyday moment, without promising any result the facts do not state. When the facts are few, spend the words on the verified scent, look or mood and on the reason to want it, never on invented details.",
-  "Never invent features, forms, textures, ingredients, uses, sizes, numbers or benefits. If something is not in the PRODUCT FACTS, leave it out. Do not describe how the product is applied, sprayed, worn or packaged unless the facts say so.",
+  "Never invent features, forms, textures, ingredients, sizes, numbers, specifications or benefits. If a feature is not in the PRODUCT FACTS, leave it out. Do not invent a product form the facts do not name (for example a spray, a cream or a pill). You may mention normal, obvious use that fits the actual product type, but do not invent application methods, usage steps or specific situations to use it (a time of day, an activity, a place) that the PRODUCT FACTS do not support.",
   "Do not mention a bundle, set, collection or number of items unless the PRODUCT FACTS say so.",
   "End with one short, direct call to action that mentions the orange cart, for example \"I linked it in the orange cart below\". Do not invent personal experiences or medical problems.",
 ];
@@ -130,7 +146,7 @@ export function baseUserPrompt(
     // Manufacturer-reported benefit claims are deliberately NOT given to the writer.
     ...taskLines,
     "Name the product naturally once or twice (for example in the hook or the closing line), using a short, recognizable name for it. For a long title, do not read the full title aloud.",
-    "Keep an energetic, natural TikTok Shop style, including friendly emotional language. Just avoid comparisons with other products, absolute promises, and superlatives (such as unique, best, perfect, ultimate) that the PRODUCT FACTS do not support.",
+    "Keep an energetic, natural TikTok Shop style with friendly, emotional, sensory language. Ordinary promotional words (luxurious, refreshing, rich, treat yourself, great for gifting, warm creamy scent) are welcome even if the PRODUCT FACTS do not use them word for word. Do not compare with other products, do not use \"best\", \"#1\", \"unique\" or \"ultimate\" as objective claims, and never invent numbers, specifications, certifications, performance figures or guarantees.",
     "Do not use the word \"perfect\" or its forms (perfectly, perfection, perfected) in the hook, body or call to action: the voice engine pronounces them poorly. Choose natural alternatives such as great, ideal, comfortable, designed for, or works well, depending on context.",
     "Never imply relief from pain, illness, symptoms, better sleep, corrected posture/alignment, pressure on nerves, circulation, or recovery, even if the manufacturer states them.",
     "Do not use medical outcomes as hooks or questions.",

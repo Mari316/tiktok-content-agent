@@ -14,7 +14,7 @@ import {
 import { claimNotes, claimRepairPrompt, validateProductClaims } from "./claim-validation.js";
 import { timingsForNarration, type VoiceTimings } from "./voice-timings.js";
 import type { VoiceJoin } from "./config.js";
-import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines } from "./script-prompts.js";
+import { baseUserPrompt, hookStyleFor, newAngleTaskLines, productClaimSources, relaxRange, rewriteTaskLines, selectStyleExamples } from "./script-prompts.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -223,10 +223,10 @@ function systemPrompt(): string {
     "Ordinary material, shape, care and intended-use descriptions are allowed when supported by the provided product facts.",
     "Do not invent guarantees, before-and-after outcomes, or personal experiences.",
 
-    "SAFE PRODUCT MARKETING:",
-    "Focus on the product's verified characteristics, design, intended use, and practical demonstrations.",
-    "Make the product appealing through natural language, not exaggerated claims.",
-    "Describe how the product is used without promising what results it will produce.",
+    "PRODUCT MARKETING:",
+    "Make the product appealing with warm, expressive, conversion-focused language, like a friend who loves it and wants you to try it.",
+    "Ordinary promotional and sensory words are welcome even when they are not written in the product facts, for example luxurious, refreshing, rich, cozy, treat yourself, great for gifting, a warm creamy scent, feeling fresh.",
+    "Tie verified facts to an everyday moment or feeling, and show how the product is used. Do not promise medical or physical results.",
     "Use engaging hooks that do not rely on fear, medical problems, or unsupported promises.",
 
     "These accuracy rules apply to the hook, body, CTA, cover title, and description.",
@@ -349,11 +349,14 @@ async function generateValidScript(
   product: string, features: string[], duration: number, range: WordRange,
   extraRevision?: string, previousScript?: ModelScript, taskLines?: string[]
 ): Promise<GeneratedScript> {
-  const examples = await readFile(path.resolve("prompts", "tiktok-examples.txt"), "utf8");
+  const examples = selectStyleExamples(
+    await readFile(path.resolve("prompts", "tiktok-examples.txt"), "utf8"),
+    process.env.PRODUCT_ID?.trim()
+  );
   const initialPrompt = [
-    baseUserPrompt(product, features, duration, range, taskLines), "",
-    "STYLE EXAMPLES: Use only their conversational pacing and structure, NEVER their facts, health promises or length.",
-    "Do not copy lines or claims from examples.", examples,
+    "STYLE EXAMPLES: real TikTok Shop scripts that worked. Learn their energy, rhythm, warmth, hook techniques and conversational structure.",
+    "Write NEW sentences from the PRODUCT FACTS below. Never copy or lightly reword a sentence from an example, and do not reuse their facts or claims.", examples, "",
+    baseUserPrompt(product, features, duration, range, taskLines),
     ...(extraRevision
       ? ["", "REVISE TO MATCH MEASURED VOICE DURATION:", extraRevision, "Previous script JSON:", JSON.stringify(previousScript)]
       : [])

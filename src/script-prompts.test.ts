@@ -12,6 +12,7 @@ import {
   productClaimSources,
   relaxRange,
   rewriteTaskLines,
+  selectStyleExamples,
 } from "./script-prompts.js";
 
 type GoldenCase = {
@@ -167,8 +168,8 @@ describe("product naming instruction", () => {
       baseUserPrompt("Pillow", features, 25, range, newAngleTaskLines([], hookStyleFor(0))),
     ];
     for (const prompt of prompts) {
-      assert.equal(prompt.split("friendly emotional language").length - 1, 1);
-      assert.ok(prompt.includes("comparisons with other products, absolute promises, and superlatives"));
+      assert.equal(prompt.split("friendly, emotional, sensory language").length - 1, 1);
+      assert.ok(prompt.includes("never invent numbers, specifications, certifications, performance figures or guarantees"));
       assert.ok(!/never use (?:emotional|enthusias)/i.test(prompt));
     }
   });
@@ -196,9 +197,11 @@ describe("the mode-new task lines (universal selling guidance)", () => {
     assert.ok(!/3-5|at least \d|minimum of/i.test(text));
   });
 
-  it("forbid invented forms, uses and specifications, and unrequested bundle talk", () => {
-    assert.match(text, /Never invent features, forms, textures, ingredients, uses, sizes, numbers or benefits/);
-    assert.match(text, /unless the facts say so/);
+  it("forbid invented features, forms, usage steps and specifications, allow obvious use, and forbid unrequested bundle talk", () => {
+    assert.match(text, /Never invent features, forms, textures, ingredients, sizes, numbers, specifications or benefits/);
+    assert.match(text, /Do not invent a product form the facts do not name/);
+    assert.match(text, /normal, obvious use that fits the actual product type/);
+    assert.match(text, /do not invent application methods, usage steps or specific situations/);
     assert.match(text, /Do not mention a bundle, set, collection or number of items unless the PRODUCT FACTS say so/);
   });
 
@@ -256,5 +259,42 @@ describe("the shared instruction against the word 'perfect' (the voice engine pr
 
   it("only asks the writer: it does not appear in the validators or touch existing scripts", () => {
     assert.ok(!NEW_TASK_LINES.join("\n").includes("perfect"));
+  });
+});
+
+describe("selectStyleExamples (leave out the current product's own examples)", () => {
+  const text = [
+    "EXAMPLE 1 — BAG",
+    "Bag line.",
+    "",
+    "EXAMPLE 2 — PERFUME [product: alpha] (why it works: x)",
+    "Alpha line.",
+    "",
+    "EXAMPLE 3 — SOAP [product: beta-2]",
+    "Beta line.",
+    "",
+  ].join("\n");
+
+  it("drops only the examples tagged with the current product and never shows the tag", () => {
+    const result = selectStyleExamples(text, "alpha");
+    assert.ok(result.includes("Bag line.") && result.includes("Beta line."));
+    assert.ok(!result.includes("Alpha line."));
+    assert.ok(!result.includes("[product:"));
+    assert.ok(result.includes("EXAMPLE 3 — SOAP"));
+  });
+
+  it("keeps every example when no tag matches or no product is given", () => {
+    for (const id of ["gamma", undefined]) {
+      const result = selectStyleExamples(text, id);
+      assert.ok(result.includes("Bag line.") && result.includes("Alpha line.") && result.includes("Beta line."));
+      assert.ok(!result.includes("[product:"));
+    }
+  });
+
+  it("works on the real examples file without hardcoded product names", () => {
+    const real = readFileSync(path.resolve("prompts", "tiktok-examples.txt"), "utf8");
+    assert.equal((real.match(/^EXAMPLE \d+/gm) ?? []).length, 9);
+    assert.equal((selectStyleExamples(real, "saltair-santal-bloom").match(/^EXAMPLE \d+/gm) ?? []).length, 7);
+    assert.equal((selectStyleExamples(real, "socks").match(/^EXAMPLE \d+/gm) ?? []).length, 9);
   });
 });
