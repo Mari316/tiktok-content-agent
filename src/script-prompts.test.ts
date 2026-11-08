@@ -209,8 +209,15 @@ describe("the mode-new task lines (universal selling guidance)", () => {
     assert.match(text, /short, direct call to action that mentions the orange cart/);
   });
 
+  it("let the writer sound like a creator (first-person opinions) without inventing testimonials or objective claims", () => {
+    assert.match(text, /enthusiastic American TikTok creator/);
+    assert.match(text, /first-person opinions and subjective reactions/);
+    assert.match(text, /The hook does not have to start with a verified feature/);
+    assert.match(text, /never invent real customer testimonials, things other people said/);
+  });
+
   it("keep the medical and personal-experience guard", () => {
-    assert.match(text, /Do not invent personal experiences or medical problems/);
+    assert.match(text, /Do not invent customer testimonials, real personal stories or medical problems/);
   });
 
   it("name no product, brand or category-specific hook (it is universal)", () => {
@@ -250,7 +257,7 @@ describe("the shared instruction against the word 'perfect' (the voice engine pr
   });
 
   it("is a shared instruction: the three prompts differ only in their task lines", () => {
-    const withoutTask = (prompt: string, lines: string[]) => lines.reduce((text, task) => text.replace(task, ""), prompt);
+    const withoutTask = (prompt: string, lines: string[]) => lines.reduce((text, task) => text.replace(task, ""), prompt).replace(/\n+/g, "\n");
     const rewriteLines = rewriteTaskLines({ hook: "A hook.", body: "A body.", cta: "A cta." });
     const angleLines = newAngleTaskLines([{ hook: "Earlier hook", cta: "Earlier cta" }], HOOK_STYLES[0]);
     assert.equal(withoutTask(prompts.new, NEW_TASK_LINES), withoutTask(prompts.rewrite, rewriteLines));
@@ -293,8 +300,8 @@ describe("selectStyleExamples (leave out the current product's own examples)", (
 
   it("works on the real examples file without hardcoded product names", () => {
     const real = readFileSync(path.resolve("prompts", "tiktok-examples.txt"), "utf8");
-    assert.equal((real.match(/^EXAMPLE \d+/gm) ?? []).length, 9);
-    assert.equal((selectStyleExamples(real, "saltair-santal-bloom").match(/^EXAMPLE \d+/gm) ?? []).length, 7);
-    assert.equal((selectStyleExamples(real, "socks").match(/^EXAMPLE \d+/gm) ?? []).length, 9);
+    assert.equal((real.match(/^EXAMPLE \d+/gm) ?? []).length, 10);
+    assert.equal((selectStyleExamples(real, "saltair-santal-bloom").match(/^EXAMPLE \d+/gm) ?? []).length, 9);
+    assert.equal((selectStyleExamples(real, "socks").match(/^EXAMPLE \d+/gm) ?? []).length, 10);
   });
 });

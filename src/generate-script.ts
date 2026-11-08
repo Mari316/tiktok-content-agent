@@ -221,7 +221,7 @@ function systemPrompt(): string {
     "These prohibitions still apply even if a manufacturer, listing, customer review, or style example makes the claim.",
     "Do not launder a medical claim through a question, customer quote, testimonial, hedging words such as 'may' or 'helps', or a hashtag.",
     "Ordinary material, shape, care and intended-use descriptions are allowed when supported by the provided product facts.",
-    "Do not invent guarantees, before-and-after outcomes, or personal experiences.",
+    "Do not invent guarantees, before-and-after outcomes, real customer testimonials, or specific personal stories. Subjective first-person opinions and reactions (\"I love how...\") are welcome.",
 
     "PRODUCT MARKETING:",
     "Make the product appealing with warm, expressive, conversion-focused language, like a friend who loves it and wants you to try it.",
