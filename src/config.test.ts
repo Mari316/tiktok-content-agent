@@ -3,9 +3,9 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { loadConfig, stripWriterNotes, voiceJoin, voiceJoinArguments } from "./config.js";
+import { loadConfig, stripWriterNotes, voiceEngine, voiceJoin, voiceJoinArguments } from "./config.js";
 
-const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE"] as const;
+const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE", "VOICE_PROVIDER"] as const;
 const saved: Record<string, string | undefined> = {};
 let configPath: string;
 
@@ -197,16 +197,44 @@ describe("voice settings", () => {
     writeFileSync(configPath, JSON.stringify(raw));
   };
 
-  it("the shipped settings are af_heart at speed 1.0 with 120 ms edge silence and a 20 ms crossfade", () => {
+  it("the shipped settings are Pocket TTS azelma with 40 ms edge silence, a 20 ms crossfade and silence level 60", () => {
     process.env.PRODUCT_ID = "demo";
     const { voice } = loadConfig(configPath);
+    assert.equal(voice.provider, "pocket");
+    assert.equal(voice.voiceId, "azelma");
+    assert.equal(voice.speed, 1);
+    assert.equal(voice.edgeSilenceMs, 40);
+    assert.equal(voice.crossfadeMs, 20);
+    assert.equal(voice.silenceThresholdPcm, 60);
+    assert.equal(voice.sentenceGapSeconds, undefined, "the plain gap is not used together with the crossfade");
+    assert.deepEqual(voiceJoin(voice), { mode: "crossfade", edgeSilenceMs: 40, crossfadeMs: 20 });
+    assert.deepEqual(voiceJoinArguments(voiceJoin(voice)), ["--edge-ms", "40", "--crossfade-ms", "20"]);
+    assert.deepEqual(voiceEngine(voice), { label: "Pocket TTS", python: ".venv-pocket-tts/bin/python", arguments: ["--engine", "pocket", "--silence-threshold", "60"] });
+  });
+
+  it("VOICE_PROVIDER=kokoro explicitly selects the earlier Kokoro af_heart settings (120 ms edge, 20 ms crossfade)", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VOICE_PROVIDER = "kokoro";
+    const { voice } = loadConfig(configPath);
+    assert.equal(voice.provider, "kokoro");
     assert.equal(voice.voiceId, "af_heart");
     assert.equal(voice.speed, 1);
-    assert.equal(voice.edgeSilenceMs, 120);
-    assert.equal(voice.crossfadeMs, 20);
-    assert.equal(voice.sentenceGapSeconds, undefined, "the plain gap is not used together with the crossfade");
-    assert.deepEqual(voiceJoin(voice), { mode: "crossfade", edgeSilenceMs: 120, crossfadeMs: 20 });
+    assert.equal(voice.silenceThresholdPcm, undefined);
     assert.deepEqual(voiceJoinArguments(voiceJoin(voice)), ["--edge-ms", "120", "--crossfade-ms", "20"]);
+    assert.deepEqual(voiceEngine(voice), { label: "Kokoro", python: ".venv/bin/python", arguments: [] });
+    process.env.VOICE_PROVIDER = "other";
+    assert.throws(() => loadConfig(configPath), /VOICE_PROVIDER/);
+  });
+
+  it("rejects an unknown provider and an invalid silence level", () => {
+    process.env.PRODUCT_ID = "demo";
+    rewrite((config) => (config.voice.provider = "x"));
+    assert.throws(() => loadConfig(configPath), /voice\.provider/);
+    rewrite((config) => {
+      config.voice.provider = "pocket";
+      config.voice.silenceThresholdPcm = 0;
+    });
+    assert.throws(() => loadConfig(configPath), /silenceThresholdPcm/);
   });
 
   it("an older config with only a gap still works: plain joining, 0.01 s by default", () => {
@@ -226,7 +254,7 @@ describe("voice settings", () => {
   it("edge silence without a crossfade only trims (plain joining, no gap added)", () => {
     process.env.PRODUCT_ID = "demo";
     rewrite((config) => delete config.voice.crossfadeMs);
-    assert.deepEqual(voiceJoin(loadConfig(configPath).voice), { mode: "crossfade", edgeSilenceMs: 120, crossfadeMs: 0 });
+    assert.deepEqual(voiceJoin(loadConfig(configPath).voice), { mode: "crossfade", edgeSilenceMs: 40, crossfadeMs: 0 });
   });
 
   it("rejects incompatible or invalid trimming and crossfade settings", () => {
@@ -260,7 +288,7 @@ describe("voice settings", () => {
   it("zero gap together with trimming is allowed (it adds nothing)", () => {
     process.env.PRODUCT_ID = "demo";
     rewrite((config) => (config.voice.sentenceGapSeconds = 0));
-    assert.equal(loadConfig(configPath).voice.edgeSilenceMs, 120);
+    assert.equal(loadConfig(configPath).voice.edgeSilenceMs, 40);
   });
 
   it("rejects an invalid gap", () => {

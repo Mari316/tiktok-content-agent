@@ -25,11 +25,19 @@
     "ollamaUrl": "http://127.0.0.1:11434"
   },
   "voice": {
-    "provider": "kokoro",
-    "voiceId": "af_heart",
+    "provider": "pocket",
+    "voiceId": "azelma",
     "speed": 1.0,
-    "edgeSilenceMs": 120,
-    "crossfadeMs": 20
+    "edgeSilenceMs": 40,
+    "crossfadeMs": 20,
+    "silenceThresholdPcm": 60,
+    "fallback": {
+      "provider": "kokoro",
+      "voiceId": "af_heart",
+      "speed": 1.0,
+      "edgeSilenceMs": 120,
+      "crossfadeMs": 20
+    }
   },
   "editing": {
     "format": "9:16",

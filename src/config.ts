@@ -48,6 +48,10 @@ export type ProjectConfig = {
     sentenceGapSeconds?: number;
     edgeSilenceMs?: number;
     crossfadeMs?: number;
+    // Pocket TTS ends sentences with a quiet tail; this 16-bit level is what counts as silence when trimming (Kokoro keeps its default).
+    silenceThresholdPcm?: number;
+    // The settings used instead of the above when VOICE_PROVIDER=kokoro is set (explicit fallback to the earlier voice).
+    fallback?: Omit<ProjectConfig["voice"], "fallback">;
   };
   editing: {
     format: string;
@@ -158,6 +162,14 @@ export function loadConfig(
   const config = JSON.parse(
     readFileSync(absolutePath, "utf8")
   ) as ProjectConfig;
+
+  // VOICE_PROVIDER=kokoro explicitly switches to the fallback voice settings (Kokoro af_heart).
+  const requestedProvider = process.env.VOICE_PROVIDER?.trim();
+  if (requestedProvider) {
+    if (requestedProvider !== "kokoro") throw new Error(`Invalid VOICE_PROVIDER "${requestedProvider}" (only "kokoro" is supported as an explicit override)`);
+    if (!config.voice.fallback) throw new Error("VOICE_PROVIDER=kokoro needs voice.fallback in the config");
+    config.voice = { ...config.voice.fallback };
+  }
 
   const productId = selectedProduct();
   const run = selectedRunSettings(productId);
@@ -314,6 +326,14 @@ export function loadConfig(
     }
   }
 
+  if (config.voice?.provider !== "kokoro" && config.voice?.provider !== "pocket") {
+    throw new Error('Invalid voice.provider (use "kokoro" or "pocket")');
+  }
+  const threshold = config.voice.silenceThresholdPcm;
+  if (threshold !== undefined && (!Number.isInteger(threshold) || threshold < 1 || threshold > 2000)) {
+    throw new Error("Invalid voice.silenceThresholdPcm (use a whole number from 1 to 2000)");
+  }
+
   const gap = config.voice?.sentenceGapSeconds;
   if (gap !== undefined && (!Number.isFinite(gap) || gap < 0 || gap > 1)) {
     throw new Error("Invalid voice.sentenceGapSeconds (use 0 to 1 second)");
@@ -364,4 +384,19 @@ export function voiceJoinArguments(join: VoiceJoin): string[] {
   return join.mode === "crossfade"
     ? ["--edge-ms", String(join.edgeSilenceMs), "--crossfade-ms", String(join.crossfadeMs)]
     : ["--gap", String(join.gapSeconds)];
+}
+
+export type VoiceEngine = { label: string; python: string; arguments: string[] };
+
+// Which Python environment and engine arguments generate-voice.py needs for the configured voice.
+// Kokoro gets no extra arguments (its defaults are unchanged); Pocket TTS lives in its own environment.
+export function voiceEngine(voice: Pick<ProjectConfig["voice"], "provider" | "silenceThresholdPcm">): VoiceEngine {
+  if (voice.provider === "pocket") {
+    return {
+      label: "Pocket TTS",
+      python: ".venv-pocket-tts/bin/python",
+      arguments: ["--engine", "pocket", ...(voice.silenceThresholdPcm !== undefined ? ["--silence-threshold", String(voice.silenceThresholdPcm)] : [])]
+    };
+  }
+  return { label: "Kokoro", python: ".venv/bin/python", arguments: [] };
 }

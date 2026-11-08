@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from kokoro import KPipeline
 
 SAMPLE_RATE = 24000
 PCM_MAX = 32767
@@ -111,11 +110,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--engine", choices=["kokoro", "pocket"], default="kokoro", help="TTS engine; pocket needs the pocket-tts package (its own Python environment) and takes --voice as a built-in voice name or a WAV path")
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--gap", type=float, default=None, help="silence between sentences, seconds (plain joining; default 0.01)")
     parser.add_argument("--edge-ms", type=int, default=None, help="keep at most this much silence at the edges of every sentence, then join with a crossfade (replaces --gap)")
     parser.add_argument("--crossfade-ms", type=int, default=None, help="crossfade between neighbouring sentences (needs --edge-ms; default 0)")
+    parser.add_argument("--silence-threshold", type=int, default=None, help="16-bit sample level below which audio counts as silence when trimming sentence edges (default 10; Pocket TTS ends sentences with a quiet tail, so it needs a higher level, e.g. 60)")
     parser.add_argument("--timings", help="write exact sentence start/end times to this JSON file")
     args = parser.parse_args()
 
@@ -123,6 +124,11 @@ def main():
         parser.error("--speed must be greater than zero")
     if args.gap is not None and args.gap < 0:
         parser.error("--gap must not be negative")
+    if args.silence_threshold is not None:
+        if args.silence_threshold < 1:
+            parser.error("--silence-threshold must be at least 1")
+        global SILENCE_THRESHOLD
+        SILENCE_THRESHOLD = args.silence_threshold
     processed = args.edge_ms is not None
     if processed:
         if args.edge_ms < 0:
@@ -157,15 +163,32 @@ def main():
     print(f"Generating voice: {args.voice}")
     print(f"Text: {narration}")
 
-    pipeline = KPipeline(lang_code="a")
+    if args.engine == "pocket":
+        from pocket_tts import TTSModel
+
+        model = TTSModel.load_model()
+        if model.sample_rate != SAMPLE_RATE:
+            raise RuntimeError(f"Pocket TTS sample rate is {model.sample_rate}, expected {SAMPLE_RATE}")
+        voice_state = model.get_state_for_audio_prompt(args.voice)
+
+        def voice_sentence(sentence):
+            # Pocket TTS has no speed control; each sentence is generated on its own like with Kokoro.
+            return [model.generate_audio(voice_state, sentence, copy_state=True).numpy()]
+    else:
+        from kokoro import KPipeline
+
+        pipeline = KPipeline(lang_code="a")
+
+        def voice_sentence(sentence):
+            return [np.asarray(audio) for _, _, audio in pipeline(sentence, voice=args.voice, speed=args.speed)]
 
     # Each sentence is voiced on its own and the pieces are only joined (never stretched or
-    # re-pitched), so a sentence keeps the exact audio Kokoro produced for it.
+    # re-pitched), so a sentence keeps the exact audio the engine produced for it.
     voiced = []
     for index, sentence in enumerate(sentences):
-        parts = [np.asarray(audio) for _, _, audio in pipeline(sentence, voice=args.voice, speed=args.speed)]
+        parts = voice_sentence(sentence)
         if not parts:
-            raise RuntimeError(f"Kokoro did not generate audio for sentence {index + 1}: {sentence}")
+            raise RuntimeError(f"{args.engine} did not generate audio for sentence {index + 1}: {sentence}")
         voiced.append(np.concatenate(parts))
 
     processing = None

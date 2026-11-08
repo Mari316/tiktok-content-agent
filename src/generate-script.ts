@@ -2,7 +2,7 @@ import { access, constants, mkdir, readdir, readFile, rename, rm, writeFile } fr
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { loadConfig, resolveProjectPath, voiceJoin, voiceJoinArguments } from "./config.js";
+import { loadConfig, resolveProjectPath, voiceEngine, voiceJoin, voiceJoinArguments, type VoiceEngine } from "./config.js";
 import {
   WORDS_PER_MINUTE_MAX, WORDS_PER_MINUTE_MIN,
   parseAndValidateScript, revisionInstructions, wordRange,
@@ -482,6 +482,7 @@ async function automaticProductMode(
   voiceId: string,
   voiceSpeed: number,
   voiceJoin: VoiceJoin,
+  engine: VoiceEngine,
   modeSetup?: ModeSetup
 ): Promise<void> {
   const outputPath = path.resolve(options.output!);
@@ -500,7 +501,7 @@ async function automaticProductMode(
     max: initialTarget + 1,
     midpoint: initialTarget
   };
-  console.log(`Kokoro calibrated word target: ${initialTarget} words (voice speed ${voiceSpeed})`);
+  console.log(`${engine.label} calibrated word target: ${initialTarget} words (voice speed ${voiceSpeed})`);
 
   let revision: string | undefined;
   let previous: ModelScript | undefined;
@@ -540,13 +541,13 @@ async function automaticProductMode(
       await writeFile(temporaryScript, `${JSON.stringify(candidate, null, 2)}\n`, "utf8");
 
       await execFileAsync(
-        ".venv/bin/python",
-        ["src/generate-voice.py", "--input", temporaryScript, "--output", temporaryVoice, "--voice", voiceId, "--speed", String(voiceSpeed), ...voiceJoinArguments(voiceJoin), "--timings", temporaryTimings],
+        engine.python,
+        ["src/generate-voice.py", ...engine.arguments, "--input", temporaryScript, "--output", temporaryVoice, "--voice", voiceId, "--speed", String(voiceSpeed), ...voiceJoinArguments(voiceJoin), "--timings", temporaryTimings],
         { maxBuffer: 10 * 1024 * 1024 }
       );
 
       const seconds = await wavDuration(temporaryVoice);
-      console.log(`Kokoro: ${seconds.toFixed(2)} seconds (${result.wordCount} words)`);
+      console.log(`${engine.label}: ${seconds.toFixed(2)} seconds (${result.wordCount} words)`);
 
       if (seconds >= MIN_VOICE_DURATION_SECONDS && seconds <= MAX_VOICE_DURATION_SECONDS) {
         candidate.actualVoiceDurationSeconds = Number(seconds.toFixed(3));
@@ -584,7 +585,7 @@ async function automaticProductMode(
         max: estimated + 1,
         midpoint: estimated
       };
-      console.log(`Next Kokoro word target: ${estimated} words (based on measured WAV)`);
+      console.log(`Next ${engine.label} word target: ${estimated} words (based on measured WAV)`);
       previous = result.script;
     }
 
@@ -703,6 +704,7 @@ async function main(): Promise<void> {
       config.voice.voiceId,
       config.voice.speed,
       voiceJoin(config.voice),
+      voiceEngine(config.voice),
       modeSetup
     );
     return;
