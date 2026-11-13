@@ -30,3 +30,7 @@ products/*/frames/
 # Secrets
 .env
 .env.*
+
+# ElevenLabs sentence cache (generated audio)
+.elevenlabs-cache/
+!.env.example

@@ -52,6 +52,11 @@ export type ProjectConfig = {
     silenceThresholdPcm?: number;
     // The settings used instead of the above when VOICE_PROVIDER=kokoro is set (explicit fallback to the earlier voice).
     fallback?: Omit<ProjectConfig["voice"], "fallback">;
+    // Optional ElevenLabs provider (only used with VOICE_PROVIDER=elevenlabs). The API key is never kept in the config:
+    // it is read from ELEVENLABS_API_KEY (local .env file). The voice ID can also come from ELEVENLABS_VOICE_ID.
+    elevenlabs?: { voiceId?: string; modelId?: string; stability?: number; similarityBoost?: number; style?: number; maxPauseSeconds?: number };
+    // The settings used instead of the above when VOICE_PROVIDER=pocket is set (Pocket TTS azelma, the offline voice).
+    pocket?: Omit<ProjectConfig["voice"], "fallback" | "pocket" | "elevenlabs">;
   };
   editing: {
     format: string;
@@ -166,9 +171,20 @@ export function loadConfig(
   // VOICE_PROVIDER=kokoro explicitly switches to the fallback voice settings (Kokoro af_heart).
   const requestedProvider = process.env.VOICE_PROVIDER?.trim();
   if (requestedProvider) {
-    if (requestedProvider !== "kokoro") throw new Error(`Invalid VOICE_PROVIDER "${requestedProvider}" (only "kokoro" is supported as an explicit override)`);
-    if (!config.voice.fallback) throw new Error("VOICE_PROVIDER=kokoro needs voice.fallback in the config");
-    config.voice = { ...config.voice.fallback };
+    if (requestedProvider !== "kokoro" && requestedProvider !== "elevenlabs" && requestedProvider !== "pocket") throw new Error(`Invalid VOICE_PROVIDER "${requestedProvider}" (use "elevenlabs", "pocket" or "kokoro")`);
+    if (requestedProvider === "pocket") {
+      if (!config.voice.pocket) throw new Error("VOICE_PROVIDER=pocket needs voice.pocket in the config");
+      config.voice = { ...config.voice.pocket };
+    } else if (requestedProvider === "kokoro") {
+      if (!config.voice.fallback) throw new Error("VOICE_PROVIDER=kokoro needs voice.fallback in the config");
+      config.voice = { ...config.voice.fallback };
+    } else {
+      const eleven = { ...config.voice.elevenlabs };
+      const voiceId = process.env.ELEVENLABS_VOICE_ID?.trim() || eleven.voiceId?.trim();
+      if (!voiceId) throw new Error("VOICE_PROVIDER=elevenlabs needs a voice ID: set voice.elevenlabs.voiceId in the config or ELEVENLABS_VOICE_ID");
+      // Same approved sentence joining as the other voices (Pocket values); sentence times still come from the written WAV.
+      config.voice = { provider: "elevenlabs", voiceId, speed: 1, edgeSilenceMs: 40, crossfadeMs: 20, silenceThresholdPcm: 60, elevenlabs: eleven };
+    }
   }
 
   const productId = selectedProduct();
@@ -326,8 +342,8 @@ export function loadConfig(
     }
   }
 
-  if (config.voice?.provider !== "kokoro" && config.voice?.provider !== "pocket") {
-    throw new Error('Invalid voice.provider (use "kokoro" or "pocket")');
+  if (config.voice?.provider !== "kokoro" && config.voice?.provider !== "pocket" && config.voice?.provider !== "elevenlabs") {
+    throw new Error('Invalid voice.provider (use "kokoro", "pocket" or "elevenlabs")');
   }
   const threshold = config.voice.silenceThresholdPcm;
   if (threshold !== undefined && (!Number.isInteger(threshold) || threshold < 1 || threshold > 2000)) {
@@ -390,7 +406,23 @@ export type VoiceEngine = { label: string; python: string; arguments: string[] }
 
 // Which Python environment and engine arguments generate-voice.py needs for the configured voice.
 // Kokoro gets no extra arguments (its defaults are unchanged); Pocket TTS lives in its own environment.
-export function voiceEngine(voice: Pick<ProjectConfig["voice"], "provider" | "silenceThresholdPcm">): VoiceEngine {
+export function voiceEngine(voice: Pick<ProjectConfig["voice"], "provider" | "silenceThresholdPcm"> & { elevenlabs?: ProjectConfig["voice"]["elevenlabs"] }): VoiceEngine {
+  if (voice.provider === "elevenlabs") {
+    const eleven = voice.elevenlabs ?? {};
+    return {
+      label: "ElevenLabs",
+      python: ".venv/bin/python",
+      arguments: [
+        "--engine", "elevenlabs", "--el-continuous",
+        ...(eleven.maxPauseSeconds !== undefined ? ["--el-max-pause", String(eleven.maxPauseSeconds)] : []),
+        "--el-model", eleven.modelId?.trim() || "eleven_multilingual_v2",
+        ...(eleven.stability !== undefined ? ["--el-stability", String(eleven.stability)] : []),
+        ...(eleven.similarityBoost !== undefined ? ["--el-similarity", String(eleven.similarityBoost)] : []),
+        ...(eleven.style !== undefined ? ["--el-style", String(eleven.style)] : []),
+        ...(voice.silenceThresholdPcm !== undefined ? ["--silence-threshold", String(voice.silenceThresholdPcm)] : [])
+      ]
+    };
+  }
   if (voice.provider === "pocket") {
     return {
       label: "Pocket TTS",

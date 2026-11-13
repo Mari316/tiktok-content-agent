@@ -197,8 +197,18 @@ describe("voice settings", () => {
     writeFileSync(configPath, JSON.stringify(raw));
   };
 
-  it("the shipped settings are Pocket TTS azelma with 40 ms edge silence, a 20 ms crossfade and silence level 60", () => {
+  it("the shipped default voice is ElevenLabs Zara (continuous narration, silences capped at 0.3 s)", () => {
     process.env.PRODUCT_ID = "demo";
+    const { voice } = loadConfig(configPath);
+    assert.equal(voice.provider, "elevenlabs");
+    assert.equal(voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
+    assert.equal(voice.speed, 1);
+    assert.deepEqual(voiceEngine(voice), { label: "ElevenLabs", python: ".venv/bin/python", arguments: ["--engine", "elevenlabs", "--el-continuous", "--el-max-pause", "0.3", "--el-model", "eleven_multilingual_v2", "--silence-threshold", "60"] });
+  });
+
+  it("VOICE_PROVIDER=pocket explicitly selects Pocket TTS azelma with 40 ms edge silence, a 20 ms crossfade and silence level 60 (unchanged)", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VOICE_PROVIDER = "pocket";
     const { voice } = loadConfig(configPath);
     assert.equal(voice.provider, "pocket");
     assert.equal(voice.voiceId, "azelma");
@@ -210,6 +220,19 @@ describe("voice settings", () => {
     assert.deepEqual(voiceJoin(voice), { mode: "crossfade", edgeSilenceMs: 40, crossfadeMs: 20 });
     assert.deepEqual(voiceJoinArguments(voiceJoin(voice)), ["--edge-ms", "40", "--crossfade-ms", "20"]);
     assert.deepEqual(voiceEngine(voice), { label: "Pocket TTS", python: ".venv-pocket-tts/bin/python", arguments: ["--engine", "pocket", "--silence-threshold", "60"] });
+  });
+
+  it("VOICE_PROVIDER=elevenlabs keeps Zara unless ELEVENLABS_VOICE_ID names another voice, and the key stays out of the config", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VOICE_PROVIDER = "elevenlabs";
+    delete process.env.ELEVENLABS_VOICE_ID;
+    assert.equal(loadConfig(configPath).voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
+    process.env.ELEVENLABS_VOICE_ID = "voice123";
+    const { voice } = loadConfig(configPath);
+    assert.equal(voice.provider, "elevenlabs");
+    assert.equal(voice.voiceId, "voice123");
+    assert.ok(!JSON.stringify(voice).includes("API_KEY"));
+    delete process.env.ELEVENLABS_VOICE_ID;
   });
 
   it("VOICE_PROVIDER=kokoro explicitly selects the earlier Kokoro af_heart settings (120 ms edge, 20 ms crossfade)", () => {

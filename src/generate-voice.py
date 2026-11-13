@@ -1,8 +1,14 @@
 import argparse
+import base64
+import hashlib
 import io
 import json
 import math
+import os
 import re
+import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +18,164 @@ SAMPLE_RATE = 24000
 PCM_MAX = 32767
 # Samples quieter than this (16-bit scale) count as silence when looking for the edges of a sentence.
 SILENCE_THRESHOLD = 10
+
+
+
+# ---- ElevenLabs (optional provider; the key is only ever read from the environment or a local .env file) ----
+ELEVENLABS_API = "https://api.elevenlabs.io/v1/text-to-speech"
+# Always rooted in the project directory (this file lives in <project>/src), whatever folder the script is started from.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ELEVENLABS_CACHE_DIR = PROJECT_ROOT / ".elevenlabs-cache"
+# Credits per character (estimate for the report only): Flash/Turbo models cost half, the others one credit.
+def elevenlabs_credit_rate(model_id):
+    return 0.5 if ("flash" in model_id or "turbo" in model_id) else 1.0
+
+
+def stop_without_yes(requests, characters, model_id):
+    """Report the estimated billable usage and stop (nothing is sent, nothing is written)."""
+    rate = elevenlabs_credit_rate(model_id)
+    print(f"ElevenLabs: {requests} billable request(s), {characters} characters, about {characters * rate:g} credits ({model_id}).")
+    print("Nothing was sent. Run again with --yes to allow these requests.")
+    sys.exit(2)
+
+
+def load_dotenv(path=PROJECT_ROOT / ".env"):
+    """Put KEY=VALUE lines of a local .env file into the environment (never overrides existing variables)."""
+    file = Path(path)
+    if not file.is_file():
+        return
+    for line in file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def elevenlabs_cache_key(text, voice_id, model_id, settings, previous_text, next_text):
+    payload = json.dumps([text, voice_id, model_id, settings, previous_text, next_text], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def elevenlabs_request(text, voice_id, model_id, settings, previous_text, next_text, api_key):
+    """One request with timing data. Returns (int16 samples at 24 kHz, alignment dict or None). No retries: a failed request must not burn credits twice."""
+    body = {"text": text, "model_id": model_id}
+    if settings:
+        body["voice_settings"] = settings
+    if previous_text:
+        body["previous_text"] = previous_text
+    if next_text:
+        body["next_text"] = next_text
+    request = urllib.request.Request(
+        f"{ELEVENLABS_API}/{voice_id}/with-timestamps?output_format=pcm_24000",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"xi-api-key": api_key, "Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"ElevenLabs request failed: HTTP {error.code} {detail}") from None
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"ElevenLabs request failed: {error.reason}") from None
+    audio = np.frombuffer(base64.b64decode(payload["audio_base64"]), dtype="<i2")
+    if audio.size == 0:
+        raise RuntimeError("ElevenLabs returned no audio")
+    return audio, payload.get("alignment")
+
+
+
+
+def cap_long_silences(samples, max_pause, threshold=200):
+    """Shorten silences longer than max_pause (seconds) to max_pause by removing the middle of the quiet run.
+    Only samples below the threshold (about -44 dB) are removed, so speech and audible breathing stay. Returns (samples, removed [(start_s, end_s)] in the original time)."""
+    frame = SAMPLE_RATE // 100
+    count = len(samples) // frame
+    loud = np.array([np.abs(samples[i * frame:(i + 1) * frame].astype(np.int32)).max() >= threshold for i in range(count)])
+    keep_each = int(round(max_pause * 50))  # frames kept at each end of the quiet run (half of max_pause per side)
+    removed, pieces, cursor, i = [], [], 0, 0
+    while i < count:
+        if loud[i]:
+            i += 1
+            continue
+        j = i
+        while j < count and not loud[j]:
+            j += 1
+        if j - i > 2 * keep_each:
+            cut_start, cut_end = (i + keep_each) * frame, (j - keep_each) * frame
+            pieces.append(samples[cursor:cut_start])
+            cursor = cut_end
+            removed.append((cut_start / SAMPLE_RATE, cut_end / SAMPLE_RATE))
+        i = j
+    pieces.append(samples[cursor:])
+    return np.concatenate(pieces), removed
+
+
+def shift_time(seconds, removed):
+    """Map a time in the original audio to the audio after silences were removed."""
+    return seconds - sum(min(seconds, end) - start for start, end in removed if seconds > start)
+
+
+def write_continuous_elevenlabs(args, sentences):
+    """One ElevenLabs request for the whole narration; the audio is written untouched (natural pauses and breathing)."""
+    load_dotenv()
+    api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    settings = {}
+    for name, value in (("stability", args.el_stability), ("similarity_boost", args.el_similarity), ("style", args.el_style)):
+        if value is not None:
+            settings[name] = value
+    text = " ".join(sentences)
+    key = elevenlabs_cache_key(text, args.voice, args.el_model, settings, None, None)
+    cached, cached_alignment = ELEVENLABS_CACHE_DIR / f"{key}.pcm", ELEVENLABS_CACHE_DIR / f"{key}.json"
+    if cached.is_file() and cached_alignment.is_file():
+        samples = np.frombuffer(cached.read_bytes(), dtype="<i2")
+        alignment = json.loads(cached_alignment.read_text(encoding="utf-8"))
+        print("ElevenLabs: 0 requests, narration taken from cache")
+    else:
+        if args.dry_run or not args.yes:
+            stop_without_yes(1, len(text), args.el_model)
+        if not api_key:
+            raise RuntimeError("ELEVENLABS_API_KEY is not set (put it in the local .env file)")
+        samples, alignment = elevenlabs_request(text, args.voice, args.el_model, settings, None, None, api_key)
+        ELEVENLABS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(samples.tobytes())
+        if alignment:
+            cached_alignment.write_text(json.dumps(alignment), encoding="utf-8")
+    removed = []
+    if args.el_max_pause > 0:
+        samples, removed = cap_long_silences(samples, args.el_max_pause)
+    total = len(samples) / SAMPLE_RATE
+    # Sentence boundaries from the character timing: the cut between two sentences is the middle of the pause between them.
+    starts_c = (alignment or {}).get("character_start_times_seconds") or []
+    ends_c = (alignment or {}).get("character_end_times_seconds") or []
+    chars = (alignment or {}).get("characters") or []
+    if "".join(chars) != text or len(starts_c) != len(chars):
+        raise RuntimeError("ElevenLabs timing does not match the narration text; cannot derive sentence times")
+    bounds = [0.0]
+    offset = 0
+    for index, sentence in enumerate(sentences[:-1]):
+        last_char = offset + len(sentence) - 1
+        next_first = last_char + 2  # the joining space sits between
+        bounds.append(round(shift_time((ends_c[last_char] + starts_c[next_first]) / 2, removed), 6))
+        offset += len(sentence) + 1
+    bounds.append(round(total, 6))
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(output_path, samples, SAMPLE_RATE, subtype="PCM_16")
+    if args.timings:
+        body = {
+            "format": "voice-timings/1", "voiceId": args.voice, "speed": 1.0, "sentenceGapSeconds": 0.0, "sampleRate": SAMPLE_RATE,
+            "totalSeconds": round(total, 6),
+            "sentences": [{"index": i, "text": sentence, "words": len(sentence.split()), "startSeconds": bounds[i], "endSeconds": bounds[i + 1]} for i, sentence in enumerate(sentences)],
+            "processing": {"mode": "elevenlabs-continuous", "maxPauseSeconds": args.el_max_pause, "removedSilences": [[round(a, 3), round(b, 3)] for a, b in removed], "note": "One request; only the middle of silences longer than maxPauseSeconds was removed (0 = untouched); sentence times from ElevenLabs character timing, shifted for the removed silences."},
+            "elevenlabs": {"modelId": args.el_model, "alignment": alignment, "alignmentTimeBase": "original audio before silence removal"},
+        }
+        Path(args.timings).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.timings).write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    print(f"Voice saved: {output_path}")
+    print(f"Duration: {total:.1f} seconds")
 
 
 def split_sentences(text):
@@ -110,7 +274,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--engine", choices=["kokoro", "pocket"], default="kokoro", help="TTS engine; pocket needs the pocket-tts package (its own Python environment) and takes --voice as a built-in voice name or a WAV path")
+    parser.add_argument("--engine", choices=["kokoro", "pocket", "elevenlabs"], default="kokoro", help="TTS engine; pocket needs the pocket-tts package (its own Python environment) and takes --voice as a built-in voice name or a WAV path")
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--gap", type=float, default=None, help="silence between sentences, seconds (plain joining; default 0.01)")
@@ -118,6 +282,14 @@ def main():
     parser.add_argument("--crossfade-ms", type=int, default=None, help="crossfade between neighbouring sentences (needs --edge-ms; default 0)")
     parser.add_argument("--silence-threshold", type=int, default=None, help="16-bit sample level below which audio counts as silence when trimming sentence edges (default 10; Pocket TTS ends sentences with a quiet tail, so it needs a higher level, e.g. 60)")
     parser.add_argument("--timings", help="write exact sentence start/end times to this JSON file")
+    parser.add_argument("--el-model", default="eleven_multilingual_v2", help="ElevenLabs model id (--engine elevenlabs; --voice is the ElevenLabs Voice ID)")
+    parser.add_argument("--el-stability", type=float, default=None)
+    parser.add_argument("--el-similarity", type=float, default=None)
+    parser.add_argument("--el-style", type=float, default=None)
+    parser.add_argument("--el-continuous", action="store_true", help="ElevenLabs only: voice the whole text in ONE request and keep the audio exactly as generated (no trimming, no gaps, no crossfade); sentence times come from ElevenLabs character timing")
+    parser.add_argument("--el-max-pause", type=float, default=0.3, help="ElevenLabs --el-continuous only: shorten any silence longer than this many seconds to this length (speech is never cut; 0 = keep the audio exactly as generated)")
+    parser.add_argument("--yes", action="store_true", help="ElevenLabs only: allow billable requests (without it the estimate is shown and the run stops; cached audio never needs it)")
+    parser.add_argument("--dry-run", action="store_true", help="ElevenLabs only: print characters, requests and cached sentences, call nothing")
     args = parser.parse_args()
 
     if args.speed <= 0:
@@ -163,6 +335,10 @@ def main():
     print(f"Generating voice: {args.voice}")
     print(f"Text: {narration}")
 
+    if args.engine == "elevenlabs" and args.el_continuous:
+        write_continuous_elevenlabs(args, sentences)
+        return
+
     if args.engine == "pocket":
         from pocket_tts import TTSModel
 
@@ -174,6 +350,50 @@ def main():
         def voice_sentence(sentence):
             # Pocket TTS has no speed control; each sentence is generated on its own like with Kokoro.
             return [model.generate_audio(voice_state, sentence, copy_state=True).numpy()]
+    elif args.engine == "elevenlabs":
+        load_dotenv()
+        api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+        settings = {}
+        for name, value in (("stability", args.el_stability), ("similarity_boost", args.el_similarity), ("style", args.el_style)):
+            if value is not None:
+                settings[name] = value
+        alignments = {}
+        stats = {"requests": 0, "cached": 0, "characters": 0}
+        # Check the cache for every sentence first: nothing is sent unless --yes is given for the sentences that are missing.
+        missing = []
+        for position, item in enumerate(sentences):
+            before = sentences[position - 1] if position > 0 else None
+            after = sentences[position + 1] if position + 1 < len(sentences) else None
+            if not (ELEVENLABS_CACHE_DIR / f"{elevenlabs_cache_key(item, args.voice, args.el_model, settings, before, after)}.pcm").is_file():
+                missing.append(item)
+        if missing and (args.dry_run or not args.yes):
+            stop_without_yes(len(missing), sum(len(item) for item in missing), args.el_model)
+
+        def voice_sentence(sentence):
+            index = sentences.index(sentence) if sentence in sentences else 0
+            previous_text = sentences[index - 1] if index > 0 else None
+            next_text = sentences[index + 1] if index + 1 < len(sentences) else None
+            key = elevenlabs_cache_key(sentence, args.voice, args.el_model, settings, previous_text, next_text)
+            cached = ELEVENLABS_CACHE_DIR / f"{key}.pcm"
+            cached_alignment = ELEVENLABS_CACHE_DIR / f"{key}.json"
+            if cached.is_file():
+                stats["cached"] += 1
+                if cached_alignment.is_file():
+                    alignments[sentence] = json.loads(cached_alignment.read_text(encoding="utf-8"))
+                return [np.frombuffer(cached.read_bytes(), dtype="<i2")]
+            stats["requests"] += 1
+            stats["characters"] += len(sentence)
+            if not args.yes:
+                raise RuntimeError("Billable ElevenLabs request without --yes")
+            if not api_key:
+                raise RuntimeError("ELEVENLABS_API_KEY is not set (put it in the local .env file)")
+            samples, alignment = elevenlabs_request(sentence, args.voice, args.el_model, settings, previous_text, next_text, api_key)
+            ELEVENLABS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(samples.tobytes())
+            if alignment:
+                cached_alignment.write_text(json.dumps(alignment), encoding="utf-8")
+                alignments[sentence] = alignment
+            return [samples]
     else:
         from kokoro import KPipeline
 
@@ -190,6 +410,9 @@ def main():
         if not parts:
             raise RuntimeError(f"{args.engine} did not generate audio for sentence {index + 1}: {sentence}")
         voiced.append(np.concatenate(parts))
+
+    if args.engine == "elevenlabs":
+        print(f"ElevenLabs: {stats['requests']} request(s), {stats['characters']} characters generated, {stats['cached']} sentence(s) from cache")
 
     processing = None
     if processed:
@@ -247,6 +470,9 @@ def main():
         }
         if processing is not None:
             body["processing"] = processing
+        if args.engine == "elevenlabs":
+            # Character timing reported by ElevenLabs for each sentence (informational; sentence times above come from the written WAV).
+            body["elevenlabs"] = {"modelId": args.el_model, "alignment": [alignments.get(sentence) for sentence in sentences]}
         timings_path = Path(args.timings)
         timings_path.parent.mkdir(parents=True, exist_ok=True)
         with open(timings_path, "w", encoding="utf-8") as file:

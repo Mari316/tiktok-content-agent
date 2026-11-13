@@ -1,4 +1,3 @@
-
 {
   "project": {
     "id": "tote-bag-demo",
@@ -25,18 +24,31 @@
     "ollamaUrl": "http://127.0.0.1:11434"
   },
   "voice": {
-    "provider": "pocket",
-    "voiceId": "azelma",
+    "provider": "elevenlabs",
+    "voiceId": "jqcCZkN6Knx8BJ5TBdYR",
     "speed": 1.0,
     "edgeSilenceMs": 40,
     "crossfadeMs": 20,
     "silenceThresholdPcm": 60,
+    "pocket": {
+      "provider": "pocket",
+      "voiceId": "azelma",
+      "speed": 1.0,
+      "edgeSilenceMs": 40,
+      "crossfadeMs": 20,
+      "silenceThresholdPcm": 60
+    },
     "fallback": {
       "provider": "kokoro",
       "voiceId": "af_heart",
       "speed": 1.0,
       "edgeSilenceMs": 120,
       "crossfadeMs": 20
+    },
+    "elevenlabs": {
+      "voiceId": "jqcCZkN6Knx8BJ5TBdYR",
+      "modelId": "eleven_multilingual_v2",
+      "maxPauseSeconds": 0.3
     }
   },
   "editing": {
