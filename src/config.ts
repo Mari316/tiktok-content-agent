@@ -54,7 +54,7 @@ export type ProjectConfig = {
     fallback?: Omit<ProjectConfig["voice"], "fallback">;
     // Optional ElevenLabs provider (only used with VOICE_PROVIDER=elevenlabs). The API key is never kept in the config:
     // it is read from ELEVENLABS_API_KEY (local .env file). The voice ID can also come from ELEVENLABS_VOICE_ID.
-    elevenlabs?: { voiceId?: string; modelId?: string; stability?: number; similarityBoost?: number; style?: number; maxPauseSeconds?: number };
+    elevenlabs?: { voiceId?: string; modelId?: string; stability?: number; similarityBoost?: number; style?: number; maxPauseSeconds?: number; voices?: Record<string, string> };
     // The settings used instead of the above when VOICE_PROVIDER=pocket is set (Pocket TTS azelma, the offline voice).
     pocket?: Omit<ProjectConfig["voice"], "fallback" | "pocket" | "elevenlabs">;
   };

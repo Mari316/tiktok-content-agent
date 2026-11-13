@@ -31,12 +31,16 @@ def elevenlabs_credit_rate(model_id):
     return 0.5 if ("flash" in model_id or "turbo" in model_id) else 1.0
 
 
-def stop_without_yes(requests, characters, model_id):
-    """Report the estimated billable usage and stop (nothing is sent, nothing is written)."""
+def report_usage(requests, characters, model_id, sent):
+    """Log how many requests are made (or would be made) and the estimated credits."""
     rate = elevenlabs_credit_rate(model_id)
-    print(f"ElevenLabs: {requests} billable request(s), {characters} characters, about {characters * rate:g} credits ({model_id}).")
-    print("Nothing was sent. Run again with --yes to allow these requests.")
-    sys.exit(2)
+    print(f"ElevenLabs: {requests} billable request(s), {characters} characters, about {characters * rate:g} credits ({model_id}){'' if sent else ' - dry run, nothing sent'}.")
+
+
+def stop_dry_run(requests, characters, model_id):
+    """--dry-run: report the estimate and stop (nothing is sent, nothing is written)."""
+    report_usage(requests, characters, model_id, False)
+    sys.exit(0)
 
 
 def load_dotenv(path=PROJECT_ROOT / ".env"):
@@ -77,6 +81,8 @@ def elevenlabs_request(text, voice_id, model_id, settings, previous_text, next_t
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")[:300]
+        if "quota" in detail.lower() or error.code == 402:
+            raise RuntimeError(f"ElevenLabs credits are used up or extra charges would be needed (HTTP {error.code}). Stopping: no other voice is used and nothing is purchased. {detail}") from None
         raise RuntimeError(f"ElevenLabs request failed: HTTP {error.code} {detail}") from None
     except urllib.error.URLError as error:
         raise RuntimeError(f"ElevenLabs request failed: {error.reason}") from None
@@ -88,29 +94,65 @@ def elevenlabs_request(text, voice_id, model_id, settings, previous_text, next_t
 
 
 
-def cap_long_silences(samples, max_pause, threshold=200):
-    """Shorten silences longer than max_pause (seconds) to max_pause by removing the middle of the quiet run.
-    Only samples below the threshold (about -44 dB) are removed, so speech and audible breathing stay. Returns (samples, removed [(start_s, end_s)] in the original time)."""
-    frame = SAMPLE_RATE // 100
+def cap_long_silences(samples, target_pause, threshold_db=-36.0, min_pause=0.2, edge=0.05, crossfade_ms=10):
+    """Shorten the waiting gaps between sentences of ElevenLabs audio to about target_pause seconds.
+    A gap is a stretch quieter than threshold_db (RMS over 5 ms, room tone included) that lasts at least min_pause.
+    Inside it the first and last `edge` seconds are always kept (word tails and onsets), and so is anything that looks like a
+    breath (high-frequency noise above room tone); only the rest of the room tone is removed, joined with a short equal-power crossfade.
+    Returns (samples, removed [(start_s, end_s)] in the original time)."""
+    frame = SAMPLE_RATE // 200
     count = len(samples) // frame
-    loud = np.array([np.abs(samples[i * frame:(i + 1) * frame].astype(np.int32)).max() >= threshold for i in range(count)])
-    keep_each = int(round(max_pause * 50))  # frames kept at each end of the quiet run (half of max_pause per side)
-    removed, pieces, cursor, i = [], [], 0, 0
+    x = samples.astype(np.float64)
+    db = np.empty(count)
+    hf = np.empty(count)
+    freqs = np.fft.rfftfreq(frame, 1 / SAMPLE_RATE)
+    window = np.hanning(frame)
+    for i in range(count):
+        seg = x[i * frame:(i + 1) * frame]
+        db[i] = 20 * np.log10((np.sqrt(np.mean(seg ** 2)) + 1) / 32768)
+        power = np.abs(np.fft.rfft(seg * window)) ** 2
+        hf[i] = power[freqs > 3000].sum() / (power.sum() + 1e-9)
+    quiet = db < threshold_db
+    breath = (db > -46.0) & (hf > 0.15)
+    edge_frames, min_frames, xf = int(round(edge * 200)), int(round(min_pause * 200)), int(SAMPLE_RATE * crossfade_ms / 1000)
+    extra_keep = max(0, int(round(target_pause * 200)) - 2 * edge_frames)  # frames of room tone kept in addition to the edges
+    removed, i = [], 0
     while i < count:
-        if loud[i]:
+        if not quiet[i]:
             i += 1
             continue
         j = i
-        while j < count and not loud[j]:
+        while j < count and quiet[j]:
             j += 1
-        if j - i > 2 * keep_each:
-            cut_start, cut_end = (i + keep_each) * frame, (j - keep_each) * frame
-            pieces.append(samples[cursor:cut_start])
-            cursor = cut_end
-            removed.append((cut_start / SAMPLE_RATE, cut_end / SAMPLE_RATE))
+        if j - i >= min_frames:
+            protect = np.zeros(j - i, dtype=bool)
+            protect[:edge_frames] = True
+            protect[-edge_frames:] = True
+            protect |= breath[i:j]
+            k = 0
+            while k < j - i:
+                if protect[k]:
+                    k += 1
+                    continue
+                m = k
+                while m < j - i and not protect[m]:
+                    m += 1
+                if m - k > max(5, xf // frame + extra_keep + 1):
+                    removed.append(((i + k + extra_keep) * frame, (i + m) * frame))
+                k = m
         i = j
-    pieces.append(samples[cursor:])
-    return np.concatenate(pieces), removed
+    if not removed:
+        return samples, []
+    out, cursor = [], 0
+    fade = np.linspace(0.0, 1.0, xf)
+    for start, end in removed:
+        out.append(samples[cursor:start - xf])
+        a = x[start - xf:start]
+        b = x[end - xf:end]
+        out.append(np.round(a * np.cos(fade * np.pi / 2) + b * np.sin(fade * np.pi / 2)).astype(samples.dtype))
+        cursor = end
+    out.append(samples[cursor:])
+    return np.concatenate(out), [(start / SAMPLE_RATE, end / SAMPLE_RATE) for start, end in removed]
 
 
 def shift_time(seconds, removed):
@@ -134,8 +176,9 @@ def write_continuous_elevenlabs(args, sentences):
         alignment = json.loads(cached_alignment.read_text(encoding="utf-8"))
         print("ElevenLabs: 0 requests, narration taken from cache")
     else:
-        if args.dry_run or not args.yes:
-            stop_without_yes(1, len(text), args.el_model)
+        if args.dry_run:
+            stop_dry_run(1, len(text), args.el_model)
+        report_usage(1, len(text), args.el_model, True)
         if not api_key:
             raise RuntimeError("ELEVENLABS_API_KEY is not set (put it in the local .env file)")
         samples, alignment = elevenlabs_request(text, args.voice, args.el_model, settings, None, None, api_key)
@@ -169,7 +212,7 @@ def write_continuous_elevenlabs(args, sentences):
             "format": "voice-timings/1", "voiceId": args.voice, "speed": 1.0, "sentenceGapSeconds": 0.0, "sampleRate": SAMPLE_RATE,
             "totalSeconds": round(total, 6),
             "sentences": [{"index": i, "text": sentence, "words": len(sentence.split()), "startSeconds": bounds[i], "endSeconds": bounds[i + 1]} for i, sentence in enumerate(sentences)],
-            "processing": {"mode": "elevenlabs-continuous", "maxPauseSeconds": args.el_max_pause, "removedSilences": [[round(a, 3), round(b, 3)] for a, b in removed], "note": "One request; only the middle of silences longer than maxPauseSeconds was removed (0 = untouched); sentence times from ElevenLabs character timing, shifted for the removed silences."},
+            "processing": {"mode": "elevenlabs-continuous", "maxPauseSeconds": args.el_max_pause, "removedSilences": [[round(a, 3), round(b, 3)] for a, b in removed], "note": "One request; quiet gaps of 0.2 s or more were shortened to about maxPauseSeconds (word edges and breaths kept, 10 ms crossfade; 0 = untouched); sentence times from ElevenLabs character timing, shifted for the removed silences."},
             "elevenlabs": {"modelId": args.el_model, "alignment": alignment, "alignmentTimeBase": "original audio before silence removal"},
         }
         Path(args.timings).parent.mkdir(parents=True, exist_ok=True)
@@ -287,8 +330,8 @@ def main():
     parser.add_argument("--el-similarity", type=float, default=None)
     parser.add_argument("--el-style", type=float, default=None)
     parser.add_argument("--el-continuous", action="store_true", help="ElevenLabs only: voice the whole text in ONE request and keep the audio exactly as generated (no trimming, no gaps, no crossfade); sentence times come from ElevenLabs character timing")
-    parser.add_argument("--el-max-pause", type=float, default=0.3, help="ElevenLabs --el-continuous only: shorten any silence longer than this many seconds to this length (speech is never cut; 0 = keep the audio exactly as generated)")
-    parser.add_argument("--yes", action="store_true", help="ElevenLabs only: allow billable requests (without it the estimate is shown and the run stops; cached audio never needs it)")
+    parser.add_argument("--el-max-pause", type=float, default=0.1, help="ElevenLabs --el-continuous only: shorten waiting gaps (quiet stretches of 0.2 s or more) to about this many seconds; word edges and breaths are kept (0 = keep the audio exactly as generated)")
+    parser.add_argument("--yes", action="store_true", help="accepted for compatibility; no approval flag is needed any more (the cache is always checked first, --dry-run only reports the estimate)")
     parser.add_argument("--dry-run", action="store_true", help="ElevenLabs only: print characters, requests and cached sentences, call nothing")
     args = parser.parse_args()
 
@@ -366,8 +409,8 @@ def main():
             after = sentences[position + 1] if position + 1 < len(sentences) else None
             if not (ELEVENLABS_CACHE_DIR / f"{elevenlabs_cache_key(item, args.voice, args.el_model, settings, before, after)}.pcm").is_file():
                 missing.append(item)
-        if missing and (args.dry_run or not args.yes):
-            stop_without_yes(len(missing), sum(len(item) for item in missing), args.el_model)
+        if missing and args.dry_run:
+            stop_dry_run(len(missing), sum(len(item) for item in missing), args.el_model)
 
         def voice_sentence(sentence):
             index = sentences.index(sentence) if sentence in sentences else 0
@@ -383,8 +426,6 @@ def main():
                 return [np.frombuffer(cached.read_bytes(), dtype="<i2")]
             stats["requests"] += 1
             stats["characters"] += len(sentence)
-            if not args.yes:
-                raise RuntimeError("Billable ElevenLabs request without --yes")
             if not api_key:
                 raise RuntimeError("ELEVENLABS_API_KEY is not set (put it in the local .env file)")
             samples, alignment = elevenlabs_request(sentence, args.voice, args.el_model, settings, previous_text, next_text, api_key)

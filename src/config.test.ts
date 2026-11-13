@@ -197,13 +197,13 @@ describe("voice settings", () => {
     writeFileSync(configPath, JSON.stringify(raw));
   };
 
-  it("the shipped default voice is ElevenLabs Zara (continuous narration, silences capped at 0.3 s)", () => {
+  it("the shipped default voice is ElevenLabs Zara (continuous narration, waiting gaps shortened to about 0.1 s)", () => {
     process.env.PRODUCT_ID = "demo";
     const { voice } = loadConfig(configPath);
     assert.equal(voice.provider, "elevenlabs");
     assert.equal(voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
     assert.equal(voice.speed, 1);
-    assert.deepEqual(voiceEngine(voice), { label: "ElevenLabs", python: ".venv/bin/python", arguments: ["--engine", "elevenlabs", "--el-continuous", "--el-max-pause", "0.3", "--el-model", "eleven_multilingual_v2", "--silence-threshold", "60"] });
+    assert.deepEqual(voiceEngine(voice), { label: "ElevenLabs", python: ".venv/bin/python", arguments: ["--engine", "elevenlabs", "--el-continuous", "--el-max-pause", "0.1", "--el-model", "eleven_multilingual_v2", "--silence-threshold", "60"] });
   });
 
   it("VOICE_PROVIDER=pocket explicitly selects Pocket TTS azelma with 40 ms edge silence, a 20 ms crossfade and silence level 60 (unchanged)", () => {

@@ -48,7 +48,14 @@
     "elevenlabs": {
       "voiceId": "jqcCZkN6Knx8BJ5TBdYR",
       "modelId": "eleven_multilingual_v2",
-      "maxPauseSeconds": 0.3
+      "maxPauseSeconds": 0.1,
+      "voices": {
+        "Zara": "jqcCZkN6Knx8BJ5TBdYR",
+        "Ivanna": "4NejU5DwQjevnR6mh3mb",
+        "Carla Sweet": "l32B8XDoylOsZKiSdfhE",
+        "Ashley": "bxiObU1YDrf7lrFAyV99",
+        "Eve": "BZgkqPqms7Kj9ulSkVzn"
+      }
     }
   },
   "editing": {
