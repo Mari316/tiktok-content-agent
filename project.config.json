@@ -49,7 +49,11 @@
       "voiceId": "jqcCZkN6Knx8BJ5TBdYR",
       "modelId": "eleven_multilingual_v2",
       "maxPauseSeconds": 0.1,
+      "voiceSettings": {
+        "LnI9i9uodIAtSvAF2xax": { "stability": 0.6, "similarityBoost": 0.75, "style": 0, "speed": 1.0 }
+      },
       "voices": {
+        "Mari": "LnI9i9uodIAtSvAF2xax",
         "Zara": "jqcCZkN6Knx8BJ5TBdYR",
         "Ivanna": "4NejU5DwQjevnR6mh3mb",
         "Carla Sweet": "l32B8XDoylOsZKiSdfhE",

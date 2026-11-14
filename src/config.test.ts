@@ -197,13 +197,21 @@ describe("voice settings", () => {
     writeFileSync(configPath, JSON.stringify(raw));
   };
 
-  it("the shipped default voice is ElevenLabs Zara (continuous narration, waiting gaps shortened to about 0.1 s)", () => {
+  it("the shipped default voice is ElevenLabs Zara (Mari stays selectable with her own settings) (continuous narration, waiting gaps shortened to about 0.1 s)", () => {
     process.env.PRODUCT_ID = "demo";
     const { voice } = loadConfig(configPath);
     assert.equal(voice.provider, "elevenlabs");
     assert.equal(voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
     assert.equal(voice.speed, 1);
     assert.deepEqual(voiceEngine(voice), { label: "ElevenLabs", python: ".venv/bin/python", arguments: ["--engine", "elevenlabs", "--el-continuous", "--el-max-pause", "0.1", "--el-model", "eleven_multilingual_v2", "--silence-threshold", "60"] });
+  });
+
+  it("explicit voice settings belong to Mari only: Zara (default) gets none, Mari gets stability 0.6 / similarity 0.75 / style 0 / speed 1", () => {
+    process.env.PRODUCT_ID = "demo";
+    const { voice } = loadConfig(configPath);
+    assert.ok(!voiceEngine(voice).arguments.some((a) => a.startsWith("--el-s")), "no stability/similarity/style/speed for Zara");
+    const mari = voiceEngine({ ...voice, voiceId: "LnI9i9uodIAtSvAF2xax" });
+    assert.deepEqual(mari.arguments.slice(mari.arguments.indexOf("--el-stability")), ["--el-stability", "0.6", "--el-similarity", "0.75", "--el-style", "0", "--el-speed", "1", "--silence-threshold", "60"]);
   });
 
   it("VOICE_PROVIDER=pocket explicitly selects Pocket TTS azelma with 40 ms edge silence, a 20 ms crossfade and silence level 60 (unchanged)", () => {
@@ -233,6 +241,17 @@ describe("voice settings", () => {
     assert.equal(voice.voiceId, "voice123");
     assert.ok(!JSON.stringify(voice).includes("API_KEY"));
     delete process.env.ELEVENLABS_VOICE_ID;
+  });
+
+  it("Zara stays selectable by ID and listed among the ElevenLabs voices next to Mari", () => {
+    process.env.PRODUCT_ID = "demo";
+    process.env.VOICE_PROVIDER = "elevenlabs";
+    process.env.ELEVENLABS_VOICE_ID = "jqcCZkN6Knx8BJ5TBdYR";
+    assert.equal(loadConfig(configPath).voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
+    delete process.env.ELEVENLABS_VOICE_ID;
+    const raw = JSON.parse(readFileSync(configPath, "utf8"));
+    assert.equal(raw.voice.elevenlabs.voices.Zara, "jqcCZkN6Knx8BJ5TBdYR");
+    assert.equal(raw.voice.elevenlabs.voices.Mari, "LnI9i9uodIAtSvAF2xax");
   });
 
   it("VOICE_PROVIDER=kokoro explicitly selects the earlier Kokoro af_heart settings (120 ms edge, 20 ms crossfade)", () => {

@@ -165,7 +165,7 @@ def write_continuous_elevenlabs(args, sentences):
     load_dotenv()
     api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     settings = {}
-    for name, value in (("stability", args.el_stability), ("similarity_boost", args.el_similarity), ("style", args.el_style)):
+    for name, value in (("stability", args.el_stability), ("similarity_boost", args.el_similarity), ("style", args.el_style), ("speed", args.el_speed)):
         if value is not None:
             settings[name] = value
     text = " ".join(sentences)
@@ -329,6 +329,7 @@ def main():
     parser.add_argument("--el-stability", type=float, default=None)
     parser.add_argument("--el-similarity", type=float, default=None)
     parser.add_argument("--el-style", type=float, default=None)
+    parser.add_argument("--el-speed", type=float, default=None)
     parser.add_argument("--el-continuous", action="store_true", help="ElevenLabs only: voice the whole text in ONE request and keep the audio exactly as generated (no trimming, no gaps, no crossfade); sentence times come from ElevenLabs character timing")
     parser.add_argument("--el-max-pause", type=float, default=0.1, help="ElevenLabs --el-continuous only: shorten waiting gaps (quiet stretches of 0.2 s or more) to about this many seconds; word edges and breaths are kept (0 = keep the audio exactly as generated)")
     parser.add_argument("--yes", action="store_true", help="accepted for compatibility; no approval flag is needed any more (the cache is always checked first, --dry-run only reports the estimate)")
@@ -397,7 +398,7 @@ def main():
         load_dotenv()
         api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
         settings = {}
-        for name, value in (("stability", args.el_stability), ("similarity_boost", args.el_similarity), ("style", args.el_style)):
+        for name, value in (("stability", args.el_stability), ("similarity_boost", args.el_similarity), ("style", args.el_style), ("speed", args.el_speed)):
             if value is not None:
                 settings[name] = value
         alignments = {}

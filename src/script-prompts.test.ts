@@ -205,8 +205,16 @@ describe("the mode-new task lines (universal selling guidance)", () => {
     assert.match(text, /Do not mention a bundle, set, collection or number of items unless the PRODUCT FACTS say so/);
   });
 
-  it("end with a short call to action that mentions the orange cart", () => {
-    assert.match(text, /short, direct call to action that mentions the orange cart/);
+  it("end with a short, natural call to action that points to the link or orange cart, worded freshly each time, with no invented urgency", () => {
+    assert.match(text, /short, natural call to action that points to the product link or the orange cart/);
+    assert.match(text, /do not repeat the same sentence from script to script/);
+    assert.match(text, /Do not mention discounts, coupons, limited stock or urgency/);
+  });
+
+  it("make the first 3 seconds a short, footage-showable hook and follow HOOK, INTEREST, DESIRE, CTA", () => {
+    assert.match(text, /first 3 seconds decide everything/);
+    assert.match(text, /HOOK, INTEREST, DESIRE, CTA/);
+    assert.match(text, /strongest reason to buy/);
   });
 
   it("let the writer sound like a creator (first-person opinions) without inventing testimonials or objective claims", () => {
@@ -217,7 +225,7 @@ describe("the mode-new task lines (universal selling guidance)", () => {
   });
 
   it("keep the medical and personal-experience guard", () => {
-    assert.match(text, /Do not invent customer testimonials, real personal stories or medical problems/);
+    assert.match(text, /do not invent customer testimonials, real personal stories or medical problems/);
   });
 
   it("name no product, brand or category-specific hook (it is universal)", () => {

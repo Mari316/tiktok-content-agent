@@ -54,7 +54,7 @@ export type ProjectConfig = {
     fallback?: Omit<ProjectConfig["voice"], "fallback">;
     // Optional ElevenLabs provider (only used with VOICE_PROVIDER=elevenlabs). The API key is never kept in the config:
     // it is read from ELEVENLABS_API_KEY (local .env file). The voice ID can also come from ELEVENLABS_VOICE_ID.
-    elevenlabs?: { voiceId?: string; modelId?: string; stability?: number; similarityBoost?: number; style?: number; maxPauseSeconds?: number; voices?: Record<string, string> };
+    elevenlabs?: { voiceId?: string; modelId?: string; stability?: number; similarityBoost?: number; style?: number; maxPauseSeconds?: number; voices?: Record<string, string>; voiceSettings?: Record<string, { stability?: number; similarityBoost?: number; style?: number; speed?: number }> };
     // The settings used instead of the above when VOICE_PROVIDER=pocket is set (Pocket TTS azelma, the offline voice).
     pocket?: Omit<ProjectConfig["voice"], "fallback" | "pocket" | "elevenlabs">;
   };
@@ -406,9 +406,10 @@ export type VoiceEngine = { label: string; python: string; arguments: string[] }
 
 // Which Python environment and engine arguments generate-voice.py needs for the configured voice.
 // Kokoro gets no extra arguments (its defaults are unchanged); Pocket TTS lives in its own environment.
-export function voiceEngine(voice: Pick<ProjectConfig["voice"], "provider" | "silenceThresholdPcm"> & { elevenlabs?: ProjectConfig["voice"]["elevenlabs"] }): VoiceEngine {
+export function voiceEngine(voice: Pick<ProjectConfig["voice"], "provider" | "silenceThresholdPcm" | "voiceId"> & { elevenlabs?: ProjectConfig["voice"]["elevenlabs"] }): VoiceEngine {
   if (voice.provider === "elevenlabs") {
-    const eleven = voice.elevenlabs ?? {};
+    // Settings written for one voice ID (voice.elevenlabs.voiceSettings) apply to that voice only.
+    const eleven = { ...(voice.elevenlabs ?? {}), ...((voice.voiceId && voice.elevenlabs?.voiceSettings?.[voice.voiceId]) || {}) };
     return {
       label: "ElevenLabs",
       python: ".venv/bin/python",
@@ -419,6 +420,7 @@ export function voiceEngine(voice: Pick<ProjectConfig["voice"], "provider" | "si
         ...(eleven.stability !== undefined ? ["--el-stability", String(eleven.stability)] : []),
         ...(eleven.similarityBoost !== undefined ? ["--el-similarity", String(eleven.similarityBoost)] : []),
         ...(eleven.style !== undefined ? ["--el-style", String(eleven.style)] : []),
+        ...(eleven.speed !== undefined ? ["--el-speed", String(eleven.speed)] : []),
         ...(voice.silenceThresholdPcm !== undefined ? ["--silence-threshold", String(voice.silenceThresholdPcm)] : [])
       ]
     };
