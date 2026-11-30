@@ -8,7 +8,6 @@
   },
   "scripts": {
     "build": "tsc",
-    "convert": "tsc && node dist/convert.js",
     "script": "tsc && node dist/generate-script.js",
     "test": "tsc && node --test dist/*.test.js"
   },
