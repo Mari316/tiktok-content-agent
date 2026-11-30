@@ -1,0 +1,6 @@
+# Core Python dependencies for voice generation (ElevenLabs default engine)
+numpy>=1.26.0
+soundfile>=0.12.1
+
+# Optional offline TTS fallback (install into .venv only if using VOICE_PROVIDER=kokoro):
+# kokoro>=0.9.4

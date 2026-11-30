@@ -159,14 +159,33 @@ function selectedRunSettings(productId: string | undefined): RunSettings {
   return { scriptMode, videoMode, variant };
 }
 
+function readDotEnvValue(directory: string, key: string): string | undefined {
+  const envFile = path.join(directory, ".env");
+  if (!existsSync(envFile)) return undefined;
+  for (const rawLine of readFileSync(envFile, "utf8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#") || !line.includes("=")) continue;
+    const eq = line.indexOf("=");
+    if (line.slice(0, eq).trim() !== key) continue;
+    const value = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+    return value || undefined;
+  }
+  return undefined;
+}
+
 export function loadConfig(
   configPath = "project.config.json"
 ): ProjectConfig {
   const absolutePath = path.resolve(configPath);
+  const configDir = path.dirname(absolutePath);
 
   const config = JSON.parse(
     readFileSync(absolutePath, "utf8")
   ) as ProjectConfig;
+
+  const envElevenVoiceId =
+    process.env.ELEVENLABS_VOICE_ID?.trim() ||
+    readDotEnvValue(configDir, "ELEVENLABS_VOICE_ID");
 
   // VOICE_PROVIDER=kokoro explicitly switches to the fallback voice settings (Kokoro af_heart).
   const requestedProvider = process.env.VOICE_PROVIDER?.trim();
@@ -180,11 +199,13 @@ export function loadConfig(
       config.voice = { ...config.voice.fallback };
     } else {
       const eleven = { ...config.voice.elevenlabs };
-      const voiceId = process.env.ELEVENLABS_VOICE_ID?.trim() || eleven.voiceId?.trim();
+      const voiceId = envElevenVoiceId || eleven.voiceId?.trim();
       if (!voiceId) throw new Error("VOICE_PROVIDER=elevenlabs needs a voice ID: set voice.elevenlabs.voiceId in the config or ELEVENLABS_VOICE_ID");
       // Same approved sentence joining as the other voices (Pocket values); sentence times still come from the written WAV.
       config.voice = { provider: "elevenlabs", voiceId, speed: 1, edgeSilenceMs: 40, crossfadeMs: 20, silenceThresholdPcm: 60, elevenlabs: eleven };
     }
+  } else if (config.voice.provider === "elevenlabs" && envElevenVoiceId) {
+    config.voice = { ...config.voice, voiceId: envElevenVoiceId };
   }
 
   const productId = selectedProduct();

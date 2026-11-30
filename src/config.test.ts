@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { loadConfig, stripWriterNotes, voiceEngine, voiceJoin, voiceJoinArguments } from "./config.js";
 
-const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE", "VOICE_PROVIDER"] as const;
+const ENV_KEYS = ["PRODUCT_ID", "VARIANT", "SCRIPT_MODE", "VIDEO_MODE", "VOICE_PROVIDER", "ELEVENLABS_VOICE_ID"] as const;
 const saved: Record<string, string | undefined> = {};
 let configPath: string;
 
@@ -197,21 +197,26 @@ describe("voice settings", () => {
     writeFileSync(configPath, JSON.stringify(raw));
   };
 
-  it("the shipped default voice is ElevenLabs Zara (Mari stays selectable with her own settings) (continuous narration, waiting gaps shortened to about 0.1 s)", () => {
+  it("the shipped default voice is ElevenLabs Mari v4 (continuous narration, waiting gaps shortened to about 0.3 s)", () => {
     process.env.PRODUCT_ID = "demo";
     const { voice } = loadConfig(configPath);
     assert.equal(voice.provider, "elevenlabs");
-    assert.equal(voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
+    assert.equal(voice.voiceId, "LnI9i9uodIAtSvAF2xax");
     assert.equal(voice.speed, 1);
-    assert.deepEqual(voiceEngine(voice), { label: "ElevenLabs", python: ".venv/bin/python", arguments: ["--engine", "elevenlabs", "--el-continuous", "--el-max-pause", "0.1", "--el-model", "eleven_multilingual_v2", "--silence-threshold", "60"] });
+    assert.deepEqual(voiceEngine(voice), {
+      label: "ElevenLabs",
+      python: ".venv/bin/python",
+      arguments: ["--engine", "elevenlabs", "--el-continuous", "--el-max-pause", "0.3", "--el-model", "eleven_v4", "--el-stability", "0.35", "--el-similarity", "0.77", "--el-speed", "1", "--silence-threshold", "60"],
+    });
   });
 
-  it("explicit voice settings belong to Mari only: Zara (default) gets none, Mari gets stability 0.6 / similarity 0.75 / style 0 / speed 1", () => {
+  it("explicit voice settings belong to Mari only: Mari (default) gets stability 0.35 / similarity 0.77 / speed 1, Zara gets none", () => {
     process.env.PRODUCT_ID = "demo";
     const { voice } = loadConfig(configPath);
-    assert.ok(!voiceEngine(voice).arguments.some((a) => a.startsWith("--el-s")), "no stability/similarity/style/speed for Zara");
-    const mari = voiceEngine({ ...voice, voiceId: "LnI9i9uodIAtSvAF2xax" });
-    assert.deepEqual(mari.arguments.slice(mari.arguments.indexOf("--el-stability")), ["--el-stability", "0.6", "--el-similarity", "0.75", "--el-style", "0", "--el-speed", "1", "--silence-threshold", "60"]);
+    const mari = voiceEngine(voice);
+    assert.deepEqual(mari.arguments.slice(mari.arguments.indexOf("--el-stability")), ["--el-stability", "0.35", "--el-similarity", "0.77", "--el-speed", "1", "--silence-threshold", "60"]);
+    const zara = voiceEngine({ ...voice, voiceId: "jqcCZkN6Knx8BJ5TBdYR" });
+    assert.ok(!zara.arguments.some((a) => a.startsWith("--el-s")), "no stability/similarity/style/speed for Zara");
   });
 
   it("VOICE_PROVIDER=pocket explicitly selects Pocket TTS azelma with 40 ms edge silence, a 20 ms crossfade and silence level 60 (unchanged)", () => {
@@ -230,17 +235,35 @@ describe("voice settings", () => {
     assert.deepEqual(voiceEngine(voice), { label: "Pocket TTS", python: ".venv-pocket-tts/bin/python", arguments: ["--engine", "pocket", "--silence-threshold", "60"] });
   });
 
-  it("VOICE_PROVIDER=elevenlabs keeps Zara unless ELEVENLABS_VOICE_ID names another voice, and the key stays out of the config", () => {
+  it("VOICE_PROVIDER=elevenlabs keeps Mari unless ELEVENLABS_VOICE_ID names another voice, and the key stays out of the config", () => {
     process.env.PRODUCT_ID = "demo";
     process.env.VOICE_PROVIDER = "elevenlabs";
     delete process.env.ELEVENLABS_VOICE_ID;
-    assert.equal(loadConfig(configPath).voice.voiceId, "jqcCZkN6Knx8BJ5TBdYR");
+    assert.equal(loadConfig(configPath).voice.voiceId, "LnI9i9uodIAtSvAF2xax");
     process.env.ELEVENLABS_VOICE_ID = "voice123";
     const { voice } = loadConfig(configPath);
     assert.equal(voice.provider, "elevenlabs");
     assert.equal(voice.voiceId, "voice123");
     assert.ok(!JSON.stringify(voice).includes("API_KEY"));
     delete process.env.ELEVENLABS_VOICE_ID;
+  });
+
+  it("ELEVENLABS_VOICE_ID in local .env or env overrides the default ElevenLabs voice without needing VOICE_PROVIDER", () => {
+    process.env.PRODUCT_ID = "demo";
+    delete process.env.VOICE_PROVIDER;
+    delete process.env.ELEVENLABS_VOICE_ID;
+    const envPath = path.join(path.dirname(configPath), ".env");
+    writeFileSync(envPath, 'ELEVENLABS_VOICE_ID="customVoiceFromDotEnv"\n');
+    try {
+      const fromDotEnv = loadConfig(configPath);
+      assert.equal(fromDotEnv.voice.provider, "elevenlabs");
+      assert.equal(fromDotEnv.voice.voiceId, "customVoiceFromDotEnv");
+      process.env.ELEVENLABS_VOICE_ID = "customVoiceFromEnv";
+      assert.equal(loadConfig(configPath).voice.voiceId, "customVoiceFromEnv");
+    } finally {
+      delete process.env.ELEVENLABS_VOICE_ID;
+      rmSync(envPath, { force: true });
+    }
   });
 
   it("Zara stays selectable by ID and listed among the ElevenLabs voices next to Mari", () => {

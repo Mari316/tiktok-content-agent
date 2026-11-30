@@ -1,12 +1,30 @@
 node_modules/
 dist/
 
-# Python environment and caches
+# Python environments and caches
 .venv*/
 __pycache__/
 *.pyc
+*.pyo
 
-# Source videos and generated media (large files)
+# Secrets and local environment files (never commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# ElevenLabs audio cache (generated audio)
+.elevenlabs-cache/
+
+# Personal product footage, descriptions, analysis, and generated outputs
+# (New untracked products stay local; existing tracked fixtures remain untouched)
+products/
+voice-tests/
+output/
+
+# Source videos and generated media (large binary files)
 *.mov
 *.MOV
 *.mp4
@@ -15,22 +33,17 @@ __pycache__/
 *.wav
 *.aiff
 *.mp3
+*.pcm
 videos/frames/
 products/*/frames/
 
-# Temporary files from script generation
+# Temporary, backup, and scratch files
 *.working.json
 *.working.wav
+*.bak
+*.bak-*
 
-# Archives, system files, logs
+# Archives, OS files, logs
 *.zip
 .DS_Store
 *.log
-
-# Secrets
-.env
-.env.*
-
-# ElevenLabs sentence cache (generated audio)
-.elevenlabs-cache/
-!.env.example

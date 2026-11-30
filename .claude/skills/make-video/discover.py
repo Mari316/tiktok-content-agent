@@ -75,16 +75,28 @@ def check():
     el = voice.get("elevenlabs", {})
     report["defaultProvider"] = voice.get("provider")
     report["defaultVoiceId"] = voice.get("voiceId")
-    report["zaraIsDefault"] = voice.get("voiceId") == "jqcCZkN6Knx8BJ5TBdYR" and voice.get("provider") == "elevenlabs"
+    report["defaultModelId"] = el.get("modelId")
+    report["mariIsDefault"] = (
+        voice.get("voiceId") == "LnI9i9uodIAtSvAF2xax"
+        and voice.get("provider") == "elevenlabs"
+        and el.get("modelId") == "eleven_v4"
+    )
+    report["zaraAvailable"] = (el.get("voices") or {}).get("Zara") == "jqcCZkN6Knx8BJ5TBdYR"
     report["pocketAzelmaConfigured"] = (voice.get("pocket") or {}).get("voiceId") == "azelma"
     report["maxPauseSeconds"] = el.get("maxPauseSeconds")
     env = ROOT / ".env"
     key_present = False
+    env_voice_id = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
     if env.is_file():
         for line in env.read_text().splitlines():
-            if line.startswith("ELEVENLABS_API_KEY=") and line.split("=", 1)[1].strip().strip("\"'"):
+            s = line.strip()
+            if s.startswith("ELEVENLABS_API_KEY=") and s.split("=", 1)[1].strip().strip("\"'"):
                 key_present = True
+            elif not env_voice_id and s.startswith("ELEVENLABS_VOICE_ID="):
+                env_voice_id = s.split("=", 1)[1].strip().strip("\"'")
     report["elevenLabsKeyPresent"] = key_present  # never prints the key
+    report["envVoiceIdConfigured"] = bool(env_voice_id)
+    report["effectiveVoiceId"] = env_voice_id or voice.get("voiceId")
     cache = ROOT / ".elevenlabs-cache"
     report["audioCacheEntries"] = len(list(cache.glob("*.pcm"))) if cache.is_dir() else 0
     skill = Path(__file__).resolve().parent

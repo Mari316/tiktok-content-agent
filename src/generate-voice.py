@@ -56,6 +56,25 @@ def load_dotenv(path=PROJECT_ROOT / ".env"):
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+def resolve_elevenlabs_voice(cli_voice):
+    """Resolve ElevenLabs Voice ID: explicit --voice > ELEVENLABS_VOICE_ID (env/.env) > project.config.json."""
+    if cli_voice and cli_voice.strip():
+        return cli_voice.strip()
+    load_dotenv()
+    env_voice = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+    if env_voice:
+        return env_voice
+    cfg_file = PROJECT_ROOT / "project.config.json"
+    if cfg_file.is_file():
+        cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+        voice = cfg.get("voice") or {}
+        el = voice.get("elevenlabs") or {}
+        cfg_voice = (el.get("voiceId") or voice.get("voiceId") or "").strip()
+        if cfg_voice:
+            return cfg_voice
+    raise RuntimeError("ElevenLabs Voice ID is not set (set ELEVENLABS_VOICE_ID in .env, pass --voice, or configure project.config.json)")
+
+
 def elevenlabs_cache_key(text, voice_id, model_id, settings, previous_text, next_text):
     payload = json.dumps([text, voice_id, model_id, settings, previous_text, next_text], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -318,7 +337,7 @@ def main():
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--engine", choices=["kokoro", "pocket", "elevenlabs"], default="kokoro", help="TTS engine; pocket needs the pocket-tts package (its own Python environment) and takes --voice as a built-in voice name or a WAV path")
-    parser.add_argument("--voice", default="af_heart")
+    parser.add_argument("--voice", default=None, help="Voice name/ID (for elevenlabs: defaults to ELEVENLABS_VOICE_ID from env/.env, then project.config.json; for other engines: af_heart)")
     parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--gap", type=float, default=None, help="silence between sentences, seconds (plain joining; default 0.01)")
     parser.add_argument("--edge-ms", type=int, default=None, help="keep at most this much silence at the edges of every sentence, then join with a crossfade (replaces --gap)")
@@ -375,6 +394,11 @@ def main():
         raise ValueError("Script narration is empty")
 
     sentences = split_sentences(narration)
+
+    if args.engine == "elevenlabs":
+        args.voice = resolve_elevenlabs_voice(args.voice)
+    elif not args.voice:
+        args.voice = "af_heart"
 
     print(f"Generating voice: {args.voice}")
     print(f"Text: {narration}")
